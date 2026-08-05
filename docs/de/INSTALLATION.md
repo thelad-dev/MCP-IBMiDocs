@@ -6,22 +6,54 @@ Praktische Anleitung zur Installation, Aktualisierung, Konfiguration und Entfern
 
 Erfordert Node.js 22 LTS oder 24 LTS (`^22.0.0 || ^24.0.0`); beide Linien werden in CI validiert.
 
-## npm-Paket
+## Dieser Fork vs. Upstream-npm
 
-Die öffentliche Runtime liegt unter:
+Dieser Checkout ist **https://github.com/dtrywets/MCP-IBMiDocs**. Er ist nicht unter `@ckirsch94/ibmi-docs-mcp` auf der npm-Registry veröffentlicht. Dieser Name ist Upstream ([npm](https://www.npmjs.com/package/@ckirsch94/ibmi-docs-mcp) / [h0w4r/MCP-IBMiDocs](https://github.com/h0w4r/MCP-IBMiDocs)).
 
-```bash
-npm install -g @ckirsch94/ibmi-docs-mcp@latest
+| Ziel | Befehl |
+| --- | --- |
+| **Diesen Fork** installieren | Klonen → `npm install` → `npm run build` → `npm link` (unten) |
+| Nur **Upstream** | `npm install -g @ckirsch94/ibmi-docs-mcp@latest` |
+
+Der `name` in `package.json` bleibt `@ckirsch94/ibmi-docs-mcp`, damit Merges von Upstream einfach bleiben. Nach `npm link` kommen die globalen Binaries aus diesem Working Tree.
+
+## Diesen Fork aus dem Quellcode installieren
+
+### PowerShell
+
+```powershell
+git clone https://github.com/dtrywets/MCP-IBMiDocs.git $HOME\Workspaces\MCP-IBMiDocs
+cd $HOME\Workspaces\MCP-IBMiDocs
+npm install
+npm run build
+npm link
+ibmi-docs --version
+ibmi-docs doctor
+ibmi-docs validate-pack
+ibmi-docs assist "Erkläre CRTRPGMOD und wann es gegenüber CRTBNDRPG sinnvoll ist" --language RPGLE --ibmi-version 7.5
 ```
 
-Dies installiert zwei Binaries und bereitet lokale Assets der veröffentlichten Version vor:
+### Bash
+
+```bash
+git clone https://github.com/dtrywets/MCP-IBMiDocs.git ~/Workspaces/MCP-IBMiDocs
+cd ~/Workspaces/MCP-IBMiDocs
+npm install
+npm run build
+npm link
+ibmi-docs --version
+ibmi-docs doctor
+ibmi-docs validate-pack
+ibmi-docs assist "Erkläre CRTRPGMOD und wann es gegenüber CRTBNDRPG sinnvoll ist" --language RPGLE --ibmi-version 7.5
+```
+
+`npm install` führt `postinstall` aus und bereitet lokale Assets vor:
 
 - `ibmi-docs`: CLI für Diagnose, Suche und Validierung.
 - `ibmi-docs-mcp`: MCP-Server über stdio.
 - `~/.ibmi-docs/pack`: lokaler dokumentarischer Corpus mit `manifest.json`, `normalized/` und `ibmi-docs.sqlite`.
 
-Während `postinstall` werden aus dem entsprechenden öffentlichen Release das Data Pack, der für IBM i feinjustierte E5-base-Bi-Encoder,
-der neuronale query→corpus-Head und der mMARCO-MiniLM-Cross-Encoder-Reranker heruntergeladen. Jedes Asset wird vor Installation per Größe und SHA-256 validiert; danach funktionieren Abfragen im rein lokalen Modus ohne Netzwerk.
+Während `postinstall` kommen Data Pack, E5-base-Bi-Encoder, query→corpus-Head und mMARCO-MiniLM-Reranker aus dem gebündelten Pack/Models oder von den URLs in `runtime-assets.json` (derzeit Upstream-Release-Assets). Heruntergeladene Assets werden per Größe und SHA-256 geprüft; danach laufen Abfragen lokal ohne Netzwerk.
 
 Verifizierte Archive liegen unter `~/.ibmi-docs-mcp/downloads`. Für ein Corporate-Mirror `IBMI_DOCS_RUNTIME_ASSET_BASE_URL` setzen; für eine vorab bereitgestellte Cache `IBMI_DOCS_DOWNLOAD_CACHE`.
 
@@ -32,27 +64,15 @@ Der öffentliche MCP-Server startet standardmäßig im Profil `agent`: Er exponi
 (`ibmi_docs_assist`) und verbirgt erweiterte oder Wartungs-Tools, damit der Agent nicht von internen
 Abläufen abgelenkt wird. IBM-Docs-Synchronisation bleibt expliziter CLI-Betrieb oder ein Server mit erweitertem Profil und `IBMI_DOCS_ALLOW_NETWORK_SYNC=1`.
 
-## Empfohlene Installation
+## Upstream-npm-Paket (optional)
 
-### PowerShell
-
-```powershell
-npm install -g @ckirsch94/ibmi-docs-mcp@latest
-ibmi-docs doctor
-ibmi-docs validate-pack
-ibmi-docs assist "Erkläre CRTRPGMOD und wann es gegenüber CRTBNDRPG sinnvoll ist" --language RPGLE --ibmi-version 7.5
-```
-
-### Bash
+Nur wenn du absichtlich Upstream ohne die Änderungen dieses Forks willst:
 
 ```bash
 npm install -g @ckirsch94/ibmi-docs-mcp@latest
-ibmi-docs doctor
-ibmi-docs validate-pack
-ibmi-docs assist "Erkläre CRTRPGMOD und wann es gegenüber CRTBNDRPG sinnvoll ist" --language RPGLE --ibmi-version 7.5
 ```
 
-## Bestimmte Version installieren
+### Bestimmte Upstream-Version installieren
 
 ```bash
 npm view @ckirsch94/ibmi-docs-mcp versions
@@ -133,7 +153,7 @@ Bei Arbeit aus dem Repo kann ebenfalls ein TOML-Block erzeugt werden:
 ### PowerShell
 
 ```powershell
-node dist/src/cli.js codex-config --pack D:\MCP-IBMiDocs\data\pack --server D:\MCP-IBMiDocs\dist\src\server.js --cwd D:\MCP-IBMiDocs
+node dist/src/cli.js codex-config --pack $HOME\Workspaces\MCP-IBMiDocs\data\pack --server $HOME\Workspaces\MCP-IBMiDocs\dist\src\server.js --cwd $HOME\Workspaces\MCP-IBMiDocs
 ```
 
 ### Bash
@@ -152,7 +172,37 @@ Die normale Tool `ibmi_docs_assist` behält ihren Namen; eine MCP-Konfiguration 
 durch `await assist()`. Die wirkungslosen Parameter `audience`, `includeExamples`,
 `includeCompileCommands` und `strictCategory` wurden entfernt.
 
-### Vollständige npm-Installation
+### Diesen Fork aktualisieren (verlinkter Checkout)
+
+### PowerShell
+
+```powershell
+cd $HOME\Workspaces\MCP-IBMiDocs
+git pull
+npm install
+npm run build
+npm link
+ibmi-docs --version
+ibmi-docs doctor
+```
+
+### Bash
+
+```bash
+cd ~/Workspaces/MCP-IBMiDocs
+git pull
+npm install
+npm run build
+npm link
+ibmi-docs --version
+ibmi-docs doctor
+```
+
+`npm install` aktualisiert Abhängigkeiten und führt den Asset-Installer bei Bedarf erneut aus. Heruntergeladene Dateien werden bei passender Größe und SHA-256 wiederverwendet.
+
+> `ibmi-docs --version` zeigt die CLI-Version. Zum Filtern der Dokumentation nach IBM-i-Release `--ibmi-version` oder `--release` nutzen, z. B. `ibmi-docs search "CRTRPGMOD" --ibmi-version 7.6`.
+
+### Upstream-npm-Installation aktualisieren
 
 ```bash
 npm outdated -g @ckirsch94/ibmi-docs-mcp
@@ -161,16 +211,12 @@ ibmi-docs --version
 ibmi-docs doctor
 ```
 
-npm-Update ändert Server/CLI und führt den Asset-Installer erneut aus. Heruntergeladene Dateien werden bei passender Größe und SHA-256 wiederverwendet; eine neue Version installiert atomisch ihr Data Pack und bereitet lokale Embedding- und Reranking-Modelle vor.
-
-> `ibmi-docs --version` zeigt die CLI-Version. Zum Filtern der Dokumentation nach IBM-i-Release `--ibmi-version` oder `--release` nutzen, z. B. `ibmi-docs search "CRTRPGMOD" --ibmi-version 7.6`.
-
 ### Entwicklung aus geklontem Repo
 
 ### PowerShell
 
 ```powershell
-cd D:\MCP-IBMiDocs
+cd $HOME\Workspaces\MCP-IBMiDocs
 git status --short
 git pull --ff-only
 npm ci
@@ -200,9 +246,9 @@ Dieser Ablauf gilt nur für Mitwirkende aus Quellcode. Bei lokalen Änderungen v
 ### PowerShell
 
 ```powershell
-cd D:\MCP-IBMiDocs
+cd $HOME\Workspaces\MCP-IBMiDocs
 npm run pack:archive -- data/pack dist/ibmi-docs-pack.tgz
-node dist/src/cli.js pack install --from D:\MCP-IBMiDocs\dist\ibmi-docs-pack.tgz --out <pfad-des-genutzten-packs>
+node dist/src/cli.js pack install --from $HOME\Workspaces\MCP-IBMiDocs\dist\ibmi-docs-pack.tgz --out <pfad-des-genutzten-packs>
 node dist/src/cli.js validate-pack --pack <pfad-des-genutzten-packs>
 ```
 
@@ -241,13 +287,13 @@ Bei eigenen Snapshots der Organisation auch den lokalen Ablauf mit `pack archive
 
 ## Deinstallieren
 
-### npm-Paket
+### Dieser Fork (`npm link`)
 
 1. Block `mcp_servers.ibmi-docs` aus dem MCP-Client entfernen.
-2. Globales Paket deinstallieren:
+2. Globale Binaries entlinken:
 
 ```bash
-npm uninstall -g @ckirsch94/ibmi-docs-mcp
+npm unlink -g @ckirsch94/ibmi-docs-mcp
 ```
 
 3. Prüfen:
@@ -287,7 +333,7 @@ Nur wenn nicht mehr benötigt:
 ### PowerShell
 
 ```powershell
-Remove-Item -LiteralPath 'D:\MCP-IBMiDocs' -Recurse -Force
+Remove-Item -LiteralPath "$HOME\Workspaces\MCP-IBMiDocs" -Recurse -Force
 ```
 
 ### Bash
@@ -303,8 +349,8 @@ Data Pack nicht löschen, wenn es mit einer anderen Installation geteilt wird od
 ### PowerShell
 
 ```powershell
-git clone https://github.com/h0w4r/MCP-IBMiDocs.git D:\MCP-IBMiDocs
-cd D:\MCP-IBMiDocs
+git clone https://github.com/dtrywets/MCP-IBMiDocs.git $HOME\Workspaces\MCP-IBMiDocs
+cd $HOME\Workspaces\MCP-IBMiDocs
 npm ci
 npm run build
 npm run test
@@ -316,7 +362,7 @@ node dist/src/cli.js doctor
 ### Bash
 
 ```bash
-git clone https://github.com/h0w4r/MCP-IBMiDocs.git ~/Workspaces/MCP-IBMiDocs
+git clone https://github.com/dtrywets/MCP-IBMiDocs.git ~/Workspaces/MCP-IBMiDocs
 cd ~/Workspaces/MCP-IBMiDocs
 npm ci
 npm run build

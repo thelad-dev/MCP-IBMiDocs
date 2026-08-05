@@ -611,7 +611,7 @@ async function executeAssistTool(input: any): Promise<{
       content: [{
         type: "text",
         text: installationProblem
-          ? "IBM i Docs could not query the local corpus because installation is incomplete or out of sync. Run `npm install -g @ckirsch94/ibmi-docs-mcp@latest` and then `ibmi-docs doctor`."
+          ? "IBM i Docs could not query the local corpus because installation is incomplete or out of sync. From this fork run `npm install && npm run build && npm link`, then `ibmi-docs doctor`. For upstream npm use `npm install -g @ckirsch94/ibmi-docs-mcp@latest`."
           : "IBM i Docs could not complete this query. Run `ibmi-docs doctor`; if diagnostics look correct, report the case without credentials or private code."
       }],
       isError: true

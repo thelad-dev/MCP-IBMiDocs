@@ -2,13 +2,13 @@
 
 Language: **English** | [Deutsch](de/DATA_PACKS.md)
 
-The repo includes `data/pack` for development and local use. The npm package `@ckirsch94/ibmi-docs-mcp` installs the MCP/CLI runtime and downloads the compatible `data/pack` declared in `runtime-assets.json` during `postinstall`.
+The repo includes `data/pack` for development and local use. Installing **this fork** from source (`npm install` in the checkout) runs `postinstall`, which assembles or downloads the compatible `data/pack` declared in `runtime-assets.json`. The upstream registry package `@ckirsch94/ibmi-docs-mcp` does the same for upstream builds only.
 
 The development repository may keep `raw/` for traceability. The runtime asset
 omits that original HTML to reduce download size: the installed MCP
 works with SQLite, `manifest.json`, and `normalized/` text.
 
-The goal is for `npm install -g @ckirsch94/ibmi-docs-mcp@latest` to work on a clean machine without cloning the repository and without RDi. External packs remain supported for organizations that want to test their own corpus or distribute internal snapshots.
+For **this fork**, the goal is `git clone` → `npm install` → `npm run build` → `npm link` on a clean machine without RDi. Upstream's goal remains `npm install -g @ckirsch94/ibmi-docs-mcp@latest` without cloning. External packs remain supported for organizations that want to test their own corpus or distribute internal snapshots.
 
 ## Create a local Data Pack archive
 
@@ -43,7 +43,7 @@ You can also use an explicit directory:
 ### PowerShell
 
 ```powershell
-node dist/src/cli.js pack install --from .\dist\ibmi-docs-pack.tgz --out D:\MCP-IBMiDocs\data\pack
+node dist/src/cli.js pack install --from .\dist\ibmi-docs-pack.tgz --out $HOME\Workspaces\MCP-IBMiDocs\data\pack
 ```
 
 ### Bash
@@ -52,17 +52,23 @@ node dist/src/cli.js pack install --from .\dist\ibmi-docs-pack.tgz --out D:\MCP-
 node dist/src/cli.js pack install --from ./dist/ibmi-docs-pack.tgz --out ~/Workspaces/MCP-IBMiDocs/data/pack
 ```
 
-## Update the npm-managed Data Pack
+## Update the Data Pack from this fork
 
 ```bash
-npm install -g @ckirsch94/ibmi-docs-mcp@latest
+cd ~/Workspaces/MCP-IBMiDocs
+git pull
+npm install
+npm run build
+npm link
 ibmi-docs doctor
 ibmi-docs validate-pack
 ```
 
-This updates the runtime and runs `postinstall`, which downloads or reuses from cache the
+This refreshes the linked runtime and re-runs `postinstall` when needed, which downloads or reuses from cache the
 signed assets declared by the runtime manifest. The installer validates SHA-256 and locally installs the Data Pack, fine-tuned E5
 Transformer, query→corpus neural head, and cross-encoder reranker.
+
+Upstream-only (not this fork): `npm install -g @ckirsch94/ibmi-docs-mcp@latest`.
 
 ## Update a Data Pack from a cloned repo
 
@@ -71,7 +77,7 @@ If you use the repo's own pack (`~/Workspaces/MCP-IBMiDocs/data/pack`), updating
 ### PowerShell
 
 ```powershell
-cd D:\MCP-IBMiDocs
+cd $HOME\Workspaces\MCP-IBMiDocs
 git pull --ff-only
 npm install
 npm run build
@@ -95,7 +101,7 @@ If you copied the pack to another folder or configured `IBMI_DOCS_PACK_DIR`, rei
 ### PowerShell
 
 ```powershell
-cd D:\MCP-IBMiDocs
+cd $HOME\Workspaces\MCP-IBMiDocs
 npm run pack:archive -- data/pack dist/ibmi-docs-pack.tgz
 node dist/src/cli.js pack install --from .\dist\ibmi-docs-pack.tgz --out <path-to-pack-in-use>
 node dist/src/cli.js validate-pack --pack <path-to-pack-in-use>

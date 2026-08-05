@@ -41,14 +41,35 @@ Use it for:
 
 ## Quick installation
 
+This repository is the **dtrywets fork** ([GitHub](https://github.com/dtrywets/MCP-IBMiDocs)). It is **not** published as `@ckirsch94/ibmi-docs-mcp` on npm. That package name is upstream; installing it from the registry installs upstream, not this fork (no EN/DE i18n overlay).
+
 Prerequisite: Node.js 22 LTS or 24 LTS. Both lines are validated in CI; Node.js 22 is the conservative choice.
 
-### 1. Install from npm
+### 1. Install this fork from source
 
-```bash
-npm install -g @ckirsch94/ibmi-docs-mcp@latest
+### PowerShell
+
+```powershell
+git clone https://github.com/dtrywets/MCP-IBMiDocs.git $HOME\Workspaces\MCP-IBMiDocs
+cd $HOME\Workspaces\MCP-IBMiDocs
+npm install
+npm run build
+npm link
 ibmi-docs --version
 ```
+
+### Bash
+
+```bash
+git clone https://github.com/dtrywets/MCP-IBMiDocs.git ~/Workspaces/MCP-IBMiDocs
+cd ~/Workspaces/MCP-IBMiDocs
+npm install
+npm run build
+npm link
+ibmi-docs --version
+```
+
+`npm install` runs `postinstall`: it assembles or downloads the Data Pack and neural models (release assets still come from the upstream-compatible `runtime-assets.json` URLs unless you override the mirror). `npm link` exposes `ibmi-docs` / `ibmi-docs-mcp` globally from this checkout.
 
 ### 2. Verify everything works
 
@@ -63,33 +84,47 @@ CLI UI language: `--locale de` or `IBMI_DOCS_LOCALE=de` (see [installation](docs
 
 More options: [installation, update, and uninstall](docs/INSTALLATION.md).
 
-### Update or remove
+### Update or remove (this fork)
 
 ```powershell
-# Update runtime, corpus, and local neural models
-npm install -g @ckirsch94/ibmi-docs-mcp@latest
+cd $HOME\Workspaces\MCP-IBMiDocs
+git pull
+npm install
+npm run build
+npm link
 ibmi-docs doctor
 
-# Remove the npm runtime
-npm uninstall -g @ckirsch94/ibmi-docs-mcp
+# Remove the linked global binaries
+npm unlink -g @ckirsch94/ibmi-docs-mcp
 
 # Optional: also remove corpus, models, and verified downloads
 Remove-Item -Recurse -Force "$HOME\.ibmi-docs", "$HOME\.ibmi-docs-mcp"
 ```
 
 ```bash
-# Update runtime, corpus, and local neural models
-npm install -g @ckirsch94/ibmi-docs-mcp@latest
+cd ~/Workspaces/MCP-IBMiDocs
+git pull
+npm install
+npm run build
+npm link
 ibmi-docs doctor
 
-# Remove the npm runtime
-npm uninstall -g @ckirsch94/ibmi-docs-mcp
+# Remove the linked global binaries
+npm unlink -g @ckirsch94/ibmi-docs-mcp
 
 # Optional: also remove corpus, models, and verified downloads
 rm -rf "$HOME/.ibmi-docs" "$HOME/.ibmi-docs-mcp"
 ```
 
 If you use an external pack via `IBMI_DOCS_PACK_DIR`, update it separately from an authorized source on your team or from a `.tgz` generated from this repository.
+
+### Upstream npm (not this fork)
+
+Only if you want the **upstream** published package (without this fork's changes):
+
+```bash
+npm install -g @ckirsch94/ibmi-docs-mcp@latest
+```
 
 ## Quick Codex setup
 
@@ -183,7 +218,7 @@ The project **does not collect telemetry automatically**. Traces live on the use
 
 ```powershell
 $env:IBMI_DOCS_TRACE = '1'
-$env:IBMI_DOCS_TRACE_FILE = 'D:\MCP-IBMiDocs\data\trace-feedback.ndjson'
+$env:IBMI_DOCS_TRACE_FILE = '$HOME\Workspaces\MCP-IBMiDocs\data\trace-feedback.ndjson'
 
 ibmi-docs search "DSPFD command" --category dds --limit 3
 ibmi-docs trace-report --limit 20
@@ -308,10 +343,11 @@ Useful guides:
 
 ## Distribution
 
-- npm: <https://www.npmjs.com/package/@ckirsch94/ibmi-docs-mcp>
-- GitHub: <https://github.com/h0w4r/MCP-IBMiDocs>
+- This fork (source of truth for EN/DE i18n): <https://github.com/dtrywets/MCP-IBMiDocs>
+- Upstream GitHub: <https://github.com/h0w4r/MCP-IBMiDocs>
+- Upstream npm (not this fork): <https://www.npmjs.com/package/@ckirsch94/ibmi-docs-mcp>
 
-The npm package publishes a lightweight MCP/CLI runtime and an asset manifest. During installation it downloads compatible assets from the GitHub release, validates size and SHA-256, and caches them locally. Immutable neural or documentary assets can be reused across server versions when the manifest keeps their hashes. It does not include evaluation banks, development caches, or temporary RDi exports.
+Install this fork from source (`npm install` + `npm run build` + `npm link`). The package name remains `@ckirsch94/ibmi-docs-mcp` so upstream merges stay simple; that registry package is still upstream until you publish a fork build yourself. `postinstall` downloads compatible assets declared in `runtime-assets.json`, validates size and SHA-256, and caches them locally.
 
 ## Legal notice and trademarks
 

@@ -6,22 +6,55 @@ Practical guide to install, update, configure, and remove MCP IBM i Docs.
 
 Requires Node.js 22 LTS or 24 LTS (`^22.0.0 || ^24.0.0`); both lines are validated in CI.
 
-## npm package
+## This fork vs upstream npm
 
-The public runtime is at:
+This checkout is **https://github.com/dtrywets/MCP-IBMiDocs**. It is not published on the npm registry under `@ckirsch94/ibmi-docs-mcp`. That name is upstream ([npm](https://www.npmjs.com/package/@ckirsch94/ibmi-docs-mcp) / [h0w4r/MCP-IBMiDocs](https://github.com/h0w4r/MCP-IBMiDocs)).
 
-```bash
-npm install -g @ckirsch94/ibmi-docs-mcp@latest
+| Goal | Command |
+| --- | --- |
+| Install **this fork** | Clone → `npm install` → `npm run build` → `npm link` (below) |
+| Install **upstream** only | `npm install -g @ckirsch94/ibmi-docs-mcp@latest` |
+
+The package `name` in `package.json` stays `@ckirsch94/ibmi-docs-mcp` so merges from upstream stay clean. After `npm link`, global binaries come from this working tree.
+
+## Install this fork from source
+
+### PowerShell
+
+```powershell
+git clone https://github.com/dtrywets/MCP-IBMiDocs.git $HOME\Workspaces\MCP-IBMiDocs
+cd $HOME\Workspaces\MCP-IBMiDocs
+npm install
+npm run build
+npm link
+ibmi-docs --version
+ibmi-docs doctor
+ibmi-docs validate-pack
+ibmi-docs assist "Explain CRTRPGMOD and when it is preferable to CRTBNDRPG" --language RPGLE --ibmi-version 7.5
 ```
 
-This installs two binaries and prepares local assets for the published version:
+### Bash
+
+```bash
+git clone https://github.com/dtrywets/MCP-IBMiDocs.git ~/Workspaces/MCP-IBMiDocs
+cd ~/Workspaces/MCP-IBMiDocs
+npm install
+npm run build
+npm link
+ibmi-docs --version
+ibmi-docs doctor
+ibmi-docs validate-pack
+ibmi-docs assist "Explain CRTRPGMOD and when it is preferable to CRTBNDRPG" --language RPGLE --ibmi-version 7.5
+```
+
+`npm install` runs `postinstall` and prepares local assets:
 
 - `ibmi-docs`: CLI for diagnostics, search, and validation.
 - `ibmi-docs-mcp`: MCP server over stdio.
 - `~/.ibmi-docs/pack`: local documentary corpus with `manifest.json`, `normalized/`, and `ibmi-docs.sqlite`.
 
 During `postinstall`, the Data Pack, IBM i fine-tuned E5-base bi-encoder,
-query→corpus neural head, and mMARCO MiniLM cross-encoder reranker are downloaded from the corresponding public release. Each asset is validated by size and SHA-256 before installation; after install, queries work in local-only mode and do not require network.
+query→corpus neural head, and mMARCO MiniLM cross-encoder reranker are taken from the bundled pack/models when present, or downloaded from the URLs in `runtime-assets.json` (currently upstream release assets). Each downloaded asset is validated by size and SHA-256; after install, queries work in local-only mode and do not require network.
 
 Verified archives are stored in `~/.ibmi-docs-mcp/downloads`. For a corporate mirror configure `IBMI_DOCS_RUNTIME_ASSET_BASE_URL`; for a pre-provisioned cache configure `IBMI_DOCS_DOWNLOAD_CACHE`.
 
@@ -33,27 +66,15 @@ The public MCP server starts by default in `agent` profile: it exposes a main en
 by internal flows. IBM Docs sync is reserved for explicit CLI operation or for a
 server deliberately started with an advanced profile and `IBMI_DOCS_ALLOW_NETWORK_SYNC=1`.
 
-## Recommended installation
+## Upstream npm package (optional)
 
-### PowerShell
-
-```powershell
-npm install -g @ckirsch94/ibmi-docs-mcp@latest
-ibmi-docs doctor
-ibmi-docs validate-pack
-ibmi-docs assist "Explain CRTRPGMOD and when it is preferable to CRTBNDRPG" --language RPGLE --ibmi-version 7.5
-```
-
-### Bash
+Only when you intentionally want upstream without this fork's changes:
 
 ```bash
 npm install -g @ckirsch94/ibmi-docs-mcp@latest
-ibmi-docs doctor
-ibmi-docs validate-pack
-ibmi-docs assist "Explain CRTRPGMOD and when it is preferable to CRTBNDRPG" --language RPGLE --ibmi-version 7.5
 ```
 
-## Install a specific version
+### Install a specific upstream version
 
 ```bash
 npm view @ckirsch94/ibmi-docs-mcp versions
@@ -135,7 +156,7 @@ If you work from the repo, you can also generate a TOML block:
 ### PowerShell
 
 ```powershell
-node dist/src/cli.js codex-config --pack D:\MCP-IBMiDocs\data\pack --server D:\MCP-IBMiDocs\dist\src\server.js --cwd D:\MCP-IBMiDocs
+node dist/src/cli.js codex-config --pack $HOME\Workspaces\MCP-IBMiDocs\data\pack --server $HOME\Workspaces\MCP-IBMiDocs\dist\src\server.js --cwd $HOME\Workspaces\MCP-IBMiDocs
 ```
 
 ### Bash
@@ -154,7 +175,37 @@ does not need changes. The breaking change affects only TypeScript integrations 
 stubs with `await assist()`. Ineffective parameters `audience`, `includeExamples`,
 `includeCompileCommands`, and `strictCategory` were removed.
 
-### Full npm installation
+### Update this fork (linked checkout)
+
+### PowerShell
+
+```powershell
+cd $HOME\Workspaces\MCP-IBMiDocs
+git pull
+npm install
+npm run build
+npm link
+ibmi-docs --version
+ibmi-docs doctor
+```
+
+### Bash
+
+```bash
+cd ~/Workspaces/MCP-IBMiDocs
+git pull
+npm install
+npm run build
+npm link
+ibmi-docs --version
+ibmi-docs doctor
+```
+
+`npm install` refreshes dependencies and re-runs the asset installer when needed. Downloaded files are reused if size and SHA-256 match.
+
+> `ibmi-docs --version` shows the CLI version. To filter documentation by IBM i release use `--ibmi-version` or `--release`, for example `ibmi-docs search "CRTRPGMOD" --ibmi-version 7.6`.
+
+### Update upstream npm installation
 
 ```bash
 npm outdated -g @ckirsch94/ibmi-docs-mcp
@@ -163,16 +214,12 @@ ibmi-docs --version
 ibmi-docs doctor
 ```
 
-Updating npm changes the server/CLI and runs the asset installer again. Downloaded files are reused if size and SHA-256 match; a new version atomically installs its Data Pack and prepares local embedding and reranking models.
-
-> `ibmi-docs --version` shows the CLI version. To filter documentation by IBM i release use `--ibmi-version` or `--release`, for example `ibmi-docs search "CRTRPGMOD" --ibmi-version 7.6`.
-
 ### Development from cloned repo
 
 ### PowerShell
 
 ```powershell
-cd D:\MCP-IBMiDocs
+cd $HOME\Workspaces\MCP-IBMiDocs
 git status --short
 git pull --ff-only
 npm ci
@@ -202,9 +249,9 @@ This flow is only for contributors working from source. If you have local change
 ### PowerShell
 
 ```powershell
-cd D:\MCP-IBMiDocs
+cd $HOME\Workspaces\MCP-IBMiDocs
 npm run pack:archive -- data/pack dist/ibmi-docs-pack.tgz
-node dist/src/cli.js pack install --from D:\MCP-IBMiDocs\dist\ibmi-docs-pack.tgz --out <path-to-pack-in-use>
+node dist/src/cli.js pack install --from $HOME\Workspaces\MCP-IBMiDocs\dist\ibmi-docs-pack.tgz --out <path-to-pack-in-use>
 node dist/src/cli.js validate-pack --pack <path-to-pack-in-use>
 ```
 
@@ -246,13 +293,13 @@ If your organization distributes its own snapshots, you can also use the local f
 
 ## Uninstall
 
-### npm package
+### This fork (`npm link`)
 
 1. Remove the `mcp_servers.ibmi-docs` block from your MCP client.
-2. Uninstall the global package:
+2. Unlink the global binaries:
 
 ```bash
-npm uninstall -g @ckirsch94/ibmi-docs-mcp
+npm unlink -g @ckirsch94/ibmi-docs-mcp
 ```
 
 3. Verify:
@@ -292,7 +339,7 @@ Only if you no longer need it:
 ### PowerShell
 
 ```powershell
-Remove-Item -LiteralPath 'D:\MCP-IBMiDocs' -Recurse -Force
+Remove-Item -LiteralPath "$HOME\Workspaces\MCP-IBMiDocs" -Recurse -Force
 ```
 
 ### Bash
@@ -308,8 +355,8 @@ Do not delete the Data Pack if you share it with another installation or want to
 ### PowerShell
 
 ```powershell
-git clone https://github.com/h0w4r/MCP-IBMiDocs.git D:\MCP-IBMiDocs
-cd D:\MCP-IBMiDocs
+git clone https://github.com/dtrywets/MCP-IBMiDocs.git $HOME\Workspaces\MCP-IBMiDocs
+cd $HOME\Workspaces\MCP-IBMiDocs
 npm ci
 npm run build
 npm run test
@@ -321,7 +368,7 @@ node dist/src/cli.js doctor
 ### Bash
 
 ```bash
-git clone https://github.com/h0w4r/MCP-IBMiDocs.git ~/Workspaces/MCP-IBMiDocs
+git clone https://github.com/dtrywets/MCP-IBMiDocs.git ~/Workspaces/MCP-IBMiDocs
 cd ~/Workspaces/MCP-IBMiDocs
 npm ci
 npm run build

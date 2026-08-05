@@ -42,14 +42,35 @@ Geeignet für:
 
 ## Schnellinstallation
 
+Dieses Repository ist der **dtrywets-Fork** ([GitHub](https://github.com/dtrywets/MCP-IBMiDocs)). Es wird **nicht** als `@ckirsch94/ibmi-docs-mcp` auf npm veröffentlicht. Dieser Paketname ist Upstream; eine Registry-Installation liefert Upstream, nicht diesen Fork (kein EN/DE-i18n-Overlay).
+
 Voraussetzung: Node.js 22 LTS oder 24 LTS. Beide Linien werden in CI validiert; Node.js 22 ist die konservative Option.
 
-### 1. Installation über npm
+### 1. Diesen Fork aus dem Quellcode installieren
 
-```bash
-npm install -g @ckirsch94/ibmi-docs-mcp@latest
+### PowerShell
+
+```powershell
+git clone https://github.com/dtrywets/MCP-IBMiDocs.git $HOME\Workspaces\MCP-IBMiDocs
+cd $HOME\Workspaces\MCP-IBMiDocs
+npm install
+npm run build
+npm link
 ibmi-docs --version
 ```
+
+### Bash
+
+```bash
+git clone https://github.com/dtrywets/MCP-IBMiDocs.git ~/Workspaces/MCP-IBMiDocs
+cd ~/Workspaces/MCP-IBMiDocs
+npm install
+npm run build
+npm link
+ibmi-docs --version
+```
+
+`npm install` führt `postinstall` aus: Data Pack und neuronale Modelle werden lokal zusammengesetzt oder heruntergeladen (Release-Assets folgen den URLs in `runtime-assets.json`, sofern kein Mirror gesetzt ist). `npm link` stellt `ibmi-docs` / `ibmi-docs-mcp` global aus diesem Checkout bereit.
 
 ### 2. Prüfen, ob alles funktioniert
 
@@ -64,33 +85,47 @@ CLI-UI-Sprache: `--locale de` oder `IBMI_DOCS_LOCALE=de` (siehe [Installation](d
 
 Weitere Optionen: [Installation, Update und Deinstallation](docs/de/INSTALLATION.md).
 
-### Aktualisieren oder entfernen
+### Aktualisieren oder entfernen (dieser Fork)
 
 ```powershell
-# Runtime, Corpus und lokale neuronale Modelle aktualisieren
-npm install -g @ckirsch94/ibmi-docs-mcp@latest
+cd $HOME\Workspaces\MCP-IBMiDocs
+git pull
+npm install
+npm run build
+npm link
 ibmi-docs doctor
 
-# npm-Runtime entfernen
-npm uninstall -g @ckirsch94/ibmi-docs-mcp
+# Global verlinkte Binaries entfernen
+npm unlink -g @ckirsch94/ibmi-docs-mcp
 
 # Optional: auch Corpus, Modelle und verifizierte Downloads löschen
 Remove-Item -Recurse -Force "$HOME\.ibmi-docs", "$HOME\.ibmi-docs-mcp"
 ```
 
 ```bash
-# Runtime, Corpus und lokale neuronale Modelle aktualisieren
-npm install -g @ckirsch94/ibmi-docs-mcp@latest
+cd ~/Workspaces/MCP-IBMiDocs
+git pull
+npm install
+npm run build
+npm link
 ibmi-docs doctor
 
-# npm-Runtime entfernen
-npm uninstall -g @ckirsch94/ibmi-docs-mcp
+# Global verlinkte Binaries entfernen
+npm unlink -g @ckirsch94/ibmi-docs-mcp
 
 # Optional: auch Corpus, Modelle und verifizierte Downloads löschen
 rm -rf "$HOME/.ibmi-docs" "$HOME/.ibmi-docs-mcp"
 ```
 
 Bei Nutzung eines externen Packs über `IBMI_DOCS_PACK_DIR` dieses separat aus einer vom Team autorisierten Quelle oder aus einem aus diesem Repository erzeugten `.tgz` aktualisieren.
+
+### Upstream-npm (nicht dieser Fork)
+
+Nur wenn du das **Upstream**-Paket ohne die Änderungen dieses Forks willst:
+
+```bash
+npm install -g @ckirsch94/ibmi-docs-mcp@latest
+```
 
 ## Schnelle Codex-Konfiguration
 
@@ -182,7 +217,7 @@ Das Projekt **sammelt keine Telemetrie automatisch**. Traces liegen auf der Masc
 
 ```powershell
 $env:IBMI_DOCS_TRACE = '1'
-$env:IBMI_DOCS_TRACE_FILE = 'D:\MCP-IBMiDocs\data\trace-feedback.ndjson'
+$env:IBMI_DOCS_TRACE_FILE = '$HOME\Workspaces\MCP-IBMiDocs\data\trace-feedback.ndjson'
 
 ibmi-docs search "DSPFD command" --category dds --limit 3
 ibmi-docs trace-report --limit 20
@@ -307,10 +342,11 @@ Nützliche Anleitungen:
 
 ## Distribution
 
-- npm: <https://www.npmjs.com/package/@ckirsch94/ibmi-docs-mcp>
-- GitHub: <https://github.com/h0w4r/MCP-IBMiDocs>
+- Dieser Fork (Quelle für EN/DE-i18n): <https://github.com/dtrywets/MCP-IBMiDocs>
+- Upstream-GitHub: <https://github.com/h0w4r/MCP-IBMiDocs>
+- Upstream-npm (nicht dieser Fork): <https://www.npmjs.com/package/@ckirsch94/ibmi-docs-mcp>
 
-Das npm-Paket veröffentlicht eine schlanke MCP/CLI-Runtime und ein Asset-Manifest. Bei Installation werden kompatible Assets aus dem GitHub-Release heruntergeladen, Größe und SHA-256 geprüft und lokal gecacht. Unveränderliche neuronale oder dokumentarische Assets können zwischen Serverversionen wiederverwendet werden, wenn das Manifest ihre Hashes behält. Enthalten sind keine Evaluations-Banks, Entwicklungs-Caches oder temporäre RDi-Exports.
+Diesen Fork aus dem Quellcode installieren (`npm install` + `npm run build` + `npm link`). Der Paketname bleibt `@ckirsch94/ibmi-docs-mcp`, damit Upstream-Merges einfach bleiben; das Registry-Paket ist weiterhin Upstream, bis du einen Fork-Build selbst publishst. `postinstall` lädt die in `runtime-assets.json` deklarierten Assets, prüft Größe und SHA-256 und cached sie lokal.
 
 ## Rechtlicher Hinweis und Marken
 

@@ -135,7 +135,7 @@ Telemetry is optional, local, and disabled by default:
 
 ```powershell
 $env:IBMI_DOCS_TRACE = '1'
-$env:IBMI_DOCS_TRACE_FILE = 'D:\MCP-IBMiDocs\data\ibmi-docs-trace.ndjson'
+$env:IBMI_DOCS_TRACE_FILE = '$HOME\Workspaces\MCP-IBMiDocs\data\ibmi-docs-trace.ndjson'
 ibmi-docs trace-report --limit 30
 ```
 
