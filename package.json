@@ -1,7 +1,7 @@
 {
   "name": "@ckirsch94/ibmi-docs-mcp",
   "version": "2.0.1",
-  "description": "MCP comunitario para consultar documentación oficial IBM i/AS400 desde un corpus local sin depender de RDi.",
+  "description": "Community MCP to query official IBM i/AS400 documentation from a local corpus without depending on RDi.",
   "main": "./dist/src/server.js",
   "scripts": {
     "pretest": "npm run build",
@@ -65,8 +65,10 @@
     "!dist/src/ingest/rdiExporter.js",
     "!dist/src/ingest/rdiExporter.js.map",
     "README.md",
+    "README.de.md",
     "LICENSE",
     "NOTICE.md",
+    "NOTICE.de.md",
     "docs/AGENT_WORKFLOWS.md",
     "docs/ARCHITECTURE.md",
     "docs/assets",
@@ -74,12 +76,17 @@
     "docs/DATA_PACKS.md",
     "docs/INSTALLATION.md",
     "docs/RECIPES.md",
+    "docs/de",
+    "locales",
     "skills/ibmi-docs/SKILL.md",
+    "skills/ibmi-docs/SKILL.de.md",
     "postinstall.cjs",
     "runtime-assets.json",
     "pack-template.json",
     "CONTRIBUTING.md",
-    "SECURITY.md"
+    "CONTRIBUTING.de.md",
+    "SECURITY.md",
+    "SECURITY.de.md"
   ],
   "dependencies": {
     "@huggingface/transformers": "^4.2.0",

@@ -1,4 +1,4 @@
-"""Exporta el Transformer afinado a ONNX q8 compatible con Transformers.js."""
+"""Export the fine-tuned Transformer to Transformers.js-compatible q8 ONNX."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ DEFAULT_MODEL_ID = "ibmi-docs/multilingual-e5-base-ibmi-v1"
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Empaqueta el modelo IBM i afinado para runtime Node")
+    parser = argparse.ArgumentParser(description="Package the fine-tuned IBM i model for Node runtime")
     parser.add_argument("--model", type=Path, default=ROOT / ".tmp/embedding-finetune/model")
     parser.add_argument("--model-id", default=DEFAULT_MODEL_ID)
     parser.add_argument(
@@ -37,8 +37,8 @@ def main() -> None:
     raw_onnx.mkdir(parents=True)
     optimum = resolve_optimum_cli()
 
-    # Se exporta sin O2: optimizar antes de cuantizar puede ocultar tipos
-    # intermedios que ONNX Runtime necesita para una cuantización portable.
+    # Export without O2: optimizing before quantization can hide intermediate
+    # types that ONNX Runtime needs for portable quantization.
     run(
         optimum,
         "export",
@@ -126,7 +126,7 @@ def resolve_optimum_cli() -> str:
         return str(candidate)
     discovered = shutil.which("optimum-cli")
     if not discovered:
-        raise FileNotFoundError("No se encontró optimum-cli en el entorno Python activo.")
+        raise FileNotFoundError("optimum-cli was not found in the active Python environment.")
     return discovered
 
 
@@ -144,7 +144,7 @@ def sha256(source: Path) -> str:
 
 
 def split_onnx(source: Path, part_size: int) -> list[dict[str, object]]:
-    """Fragmenta ONNX para GitHub sin alterar el binario reconstruido en postinstall."""
+    """Split ONNX for GitHub without altering the binary reconstructed in postinstall."""
 
     parts: list[dict[str, object]] = []
     with source.open("rb") as stream:

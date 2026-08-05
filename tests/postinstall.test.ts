@@ -32,22 +32,22 @@ async function tempDir(prefix: string): Promise<string> {
   return root;
 }
 
-describe("postinstall robusto", () => {
-  it("mantiene vivo el lock y no permite que otra instalación lo robe por antigüedad", async () => {
+describe("robust postinstall", () => {
+  it("keeps the lock alive and prevents another installation from stealing it by age", async () => {
     const root = await tempDir("ibmi-install-lock-");
     const file = path.join(root, "install.lock");
     const first = await installer.acquireInstallLock(file, { waitMs: 50, staleMs: 40, heartbeatMs: 5 });
     await new Promise((resolve) => setTimeout(resolve, 80));
 
     await expect(installer.acquireInstallLock(file, { waitMs: 40, staleMs: 40, heartbeatMs: 5 }))
-      .rejects.toThrow(/otra instalación/i);
+      .rejects.toThrow(/holds the lock|another installation/i);
     await installer.releaseInstallLock(first);
 
     const second = await installer.acquireInstallLock(file, { waitMs: 50, staleMs: 40, heartbeatMs: 5 });
     await installer.releaseInstallLock(second);
   });
 
-  it("no elimina un lock cuyo propietario cambió", async () => {
+  it("does not remove a lock whose owner changed", async () => {
     const root = await tempDir("ibmi-install-owner-");
     const file = path.join(root, "install.lock");
     const lock = await installer.acquireInstallLock(file, { waitMs: 50, staleMs: 1_000, heartbeatMs: 50 });
@@ -57,10 +57,10 @@ describe("postinstall robusto", () => {
     expect(JSON.parse(await fs.readFile(file, "utf8")).owner).toBe("otro-proceso");
   });
 
-  it("detecta cualquier texto normalizado ausente o alterado", async () => {
+  it("detects any missing or altered normalized text", async () => {
     const root = await tempDir("ibmi-install-pack-");
     await fs.mkdir(path.join(root, "normalized"), { recursive: true });
-    await fs.writeFile(path.join(root, "normalized", "doc.txt"), "contenido íntegro", "utf8");
+    await fs.writeFile(path.join(root, "normalized", "doc.txt"), "intact content", "utf8");
     await fs.writeFile(path.join(root, "ibmi-docs.sqlite"), "sqlite-de-prueba", "utf8");
     const manifest = {
       corpusVersion: "test-pack",
@@ -71,8 +71,8 @@ describe("postinstall robusto", () => {
     const normalizedTreeSha256 = await installer.sha256NormalizedTree(root, manifest.documents);
 
     await expect(installer.validatePackIntegrity(root, "test-pack", sqliteSha256, normalizedTreeSha256)).resolves.toBeUndefined();
-    await fs.writeFile(path.join(root, "normalized", "doc.txt"), "contenido alterado", "utf8");
+    await fs.writeFile(path.join(root, "normalized", "doc.txt"), "altered content", "utf8");
     await expect(installer.validatePackIntegrity(root, "test-pack", sqliteSha256, normalizedTreeSha256))
-      .rejects.toThrow(/textos normalizados/i);
+      .rejects.toThrow(/normalized text/i);
   });
 });

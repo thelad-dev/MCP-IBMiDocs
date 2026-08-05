@@ -1,52 +1,54 @@
 # NOTICE
 
-## Proyecto independiente
+Language: **English** | [Deutsch](NOTICE.de.md)
 
-MCP IBM i Docs es un proyecto comunitario e independiente. No está afiliado, patrocinado, aprobado ni mantenido por IBM.
+## Independent project
 
-## Marcas comerciales
+MCP IBM i Docs is a community, independent project. It is not affiliated with, sponsored by, approved by, or maintained by IBM.
 
-IBM, IBM i, AS/400, Rational Developer for i, RDi, Db2 y otros nombres de productos o servicios de IBM mencionados en este repositorio pueden ser marcas comerciales o marcas registradas de International Business Machines Corporation en Estados Unidos y/o en otros países.
+## Trademarks
 
-El uso de esos nombres es estrictamente nominativo y descriptivo: se usan para identificar tecnologías, documentación técnica y compatibilidad. Este proyecto no usa logotipos de IBM ni elementos de identidad visual de IBM.
+IBM, IBM i, AS/400, Rational Developer for i, RDi, Db2, and other IBM product or service names mentioned in this repository may be trademarks or registered trademarks of International Business Machines Corporation in the United States and/or other countries.
 
-Referencia oficial de IBM sobre copyright y marcas:
+Use of those names is strictly nominative and descriptive: they identify technologies, technical documentation, and compatibility. This project does not use IBM logos or IBM visual identity elements.
+
+Official IBM reference on copyright and trademarks:
 
 - https://www.ibm.com/legal/copyright-trademark
 
-## Contenido documental de IBM y terceros
+## IBM and third-party documentary content
 
-La licencia ISC del repositorio aplica únicamente al código original, scripts, configuración y documentación original creada para este proyecto. No aplica a documentación, publicaciones, ejemplos, páginas, textos, marcas, nombres comerciales ni otros materiales de IBM o de terceros.
+The repository's ISC license applies only to original code, scripts, configuration, and original documentation created for this project. It does not apply to documentation, publications, examples, pages, text, trademarks, trade names, or other materials from IBM or third parties.
 
-Cualquier contenido proveniente de IBM Documentation, IBM Docs, ayuda de IBM Rational Developer for i u otras fuentes de IBM conserva la titularidad y condiciones aplicables de IBM. Este proyecto conserva metadatos de fuente, versión, URL canónica, hashes y manifiestos de cobertura para trazabilidad técnica.
+Any content from IBM Documentation, IBM Docs, IBM Rational Developer for i help, or other IBM sources retains IBM's ownership and applicable terms. This project keeps source metadata, version, canonical URL, hashes, and coverage manifests for technical traceability.
 
-Referencias oficiales relevantes:
+Relevant official references:
 
 - https://www.ibm.com/legal/terms
 - https://www.ibm.com/docs
 - https://www.ibm.com/legal/copyright-trademark
 
-## Sin respaldo oficial
+## No official endorsement
 
-La publicación de este proyecto, sus índices, data packs o herramientas MCP no implica revisión, aprobación, respaldo ni certificación por parte de IBM.
+Publishing this project, its indexes, Data Packs, or MCP tools does not imply review, approval, endorsement, or certification by IBM.
 
-## Modelo semántico derivado
+## Derived semantic model
 
-El modelo local `ibmi-docs/multilingual-e5-base-ibmi-v1` es una adaptación de
+The local model `ibmi-docs/multilingual-e5-base-ibmi-v1` is an adaptation of
 [`intfloat/multilingual-e5-base`](https://huggingface.co/intfloat/multilingual-e5-base),
-publicado con licencia MIT. La copia de esa licencia viaja junto al modelo en
-`models/ibmi-e5-base-finetuned-v1/LICENSE-MIT.txt`. La cabeza neuronal
-`ibmi-docs/e5-query-to-corpus-head-v1` transforma embeddings de ese modelo y fue
-entrenada contra vectores del data pack IBM i; sus pesos y la misma licencia MIT
-viajan en `models/ibmi-neural-query-head-v1/`.
+published under the MIT license. A copy of that license ships with the model in
+`models/ibmi-e5-base-finetuned-v1/LICENSE-MIT.txt`. The neural head
+`ibmi-docs/e5-query-to-corpus-head-v1` transforms embeddings from that model and was
+trained against IBM i Data Pack vectors; its weights and the same MIT license
+ship in `models/ibmi-neural-query-head-v1/`.
 
-El reranker local deriva de
+The local reranker derives from
 [`cross-encoder/mmarco-mMiniLMv2-L12-H384-v1`](https://huggingface.co/cross-encoder/mmarco-mMiniLMv2-L12-H384-v1).
-Este modelo base se distribuye bajo Apache License 2.0; la copia de la licencia
-viaja en `models/ibmi-reranker-finetuned-v1/LICENSE-APACHE-2.0.txt`.
-Los datasets externos usados durante el ajuste no se incluyen en el paquete npm ni forman parte del
-corpus runtime.
+This base model is distributed under Apache License 2.0; a copy of the license
+ships in `models/ibmi-reranker-finetuned-v1/LICENSE-APACHE-2.0.txt`.
+External datasets used during tuning are not included in the npm package and are not part of the
+runtime corpus.
 
-## Solicitudes de corrección o retirada
+## Correction or takedown requests
 
-Si un titular de derechos considera que algún material del repositorio debe corregirse, atribuirse de otra forma o retirarse, puede abrir un issue en el repositorio con los detalles necesarios para revisarlo.
+If a rights holder believes material in the repository should be corrected, attributed differently, or removed, they may open an issue in the repository with the details needed for review.

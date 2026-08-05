@@ -28,7 +28,7 @@ function sampleDocument(id: string): DocumentRecord {
     sourceId: "test",
     originalUrl: `https://example.test/${id}`,
     canonicalUrl: `https://example.test/${id}`,
-    title: `Documento ${id}`,
+    title: `Document ${id}`,
     breadcrumbs: ["IBM i", "Testing"],
     product: "IBM i",
     version: "7.6",
@@ -48,7 +48,7 @@ async function createValidPack(root: string, id = "doc-1"): Promise<CorpusManife
     schemaVersion: 1,
     corpusVersion: `test-${id}`,
     generatedAt: new Date(0).toISOString(),
-    description: "Pack mínimo para pruebas.",
+    description: "Minimal pack for tests.",
     sources: [{
       id: "test",
       kind: "manual-pack",
@@ -64,8 +64,8 @@ async function createValidPack(root: string, id = "doc-1"): Promise<CorpusManife
   };
   await fs.mkdir(path.join(root, "raw"), { recursive: true });
   await fs.mkdir(path.join(root, "normalized"), { recursive: true });
-  await fs.writeFile(path.join(root, doc.rawHtmlPath), "<h1>Documento</h1>", "utf8");
-  await fs.writeFile(path.join(root, doc.normalizedTextPath), "Documento de prueba", "utf8");
+  await fs.writeFile(path.join(root, doc.rawHtmlPath), "<h1>Document</h1>", "utf8");
+  await fs.writeFile(path.join(root, doc.normalizedTextPath), "Test document", "utf8");
   await fs.writeFile(path.join(root, "manifest.json"), JSON.stringify(manifest, null, 2), "utf8");
 
   const db = new Database(path.join(root, "ibmi-docs.sqlite"));
@@ -78,7 +78,7 @@ async function createValidPack(root: string, id = "doc-1"): Promise<CorpusManife
     CREATE TABLE document_sections (id INTEGER PRIMARY KEY AUTOINCREMENT, document_id TEXT, section_index INTEGER, kind TEXT, title TEXT, body TEXT, start_line INTEGER, end_line INTEGER);
     INSERT INTO meta(key, value) VALUES ('manifest', '${JSON.stringify(manifest).replace(/'/g, "''")}');
     INSERT INTO documents(id, normalized_text_path) VALUES ('${id}', '${doc.normalizedTextPath}');
-    INSERT INTO chunks(id, document_id, chunk_index, title, body, token_hint) VALUES (1, '${id}', 0, 'Documento', 'Documento de prueba', 3);
+    INSERT INTO chunks(id, document_id, chunk_index, title, body, token_hint) VALUES (1, '${id}', 0, 'Document', 'Test document', 3);
     INSERT INTO chunk_vectors(chunk_id, document_id, dimensions, vector) VALUES (1, '${id}', 1, X'0000803F');
     INSERT INTO document_vectors(document_id, dimensions, vector) VALUES ('${id}', 1, X'0000803F');
   `);
@@ -86,8 +86,8 @@ async function createValidPack(root: string, id = "doc-1"): Promise<CorpusManife
   return manifest;
 }
 
-describe("resolución e integridad de data packs", () => {
-  it("fragmenta y reconstruye SQLite con verificación de integridad", async () => {
+describe("data pack resolution and integrity", () => {
+  it("splits and reassembles SQLite with integrity verification", async () => {
     const root = await tempDir("ibmi-pack-parts-");
     const sqlitePath = path.join(root, "ibmi-docs.sqlite");
     const original = Buffer.alloc(2_500_000);
@@ -103,7 +103,7 @@ describe("resolución e integridad de data packs", () => {
     expect(await fs.readFile(sqlitePath)).toEqual(original);
   });
 
-  it("distingue --pack explícito y rechaza rutas forzadas inválidas", async () => {
+  it("distinguishes explicit --pack and rejects invalid forced paths", async () => {
     const pack = await tempDir("ibmi-pack-valid-");
     await fs.writeFile(path.join(pack, "manifest.json"), "{}", "utf8");
     await fs.writeFile(path.join(pack, "ibmi-docs.sqlite"), "", "utf8");
@@ -113,15 +113,15 @@ describe("resolución e integridad de data packs", () => {
     expect(resolution.packDir).toBe(path.resolve(pack));
 
     const invalid = await tempDir("ibmi-pack-invalid-");
-    expect(() => resolvePackDir(import.meta.url, invalid)).toThrow(/ruta explícita --pack inválida|Faltan/i);
+    expect(() => resolvePackDir(import.meta.url, invalid)).toThrow(/explicit --pack path|Missing/i);
   });
 
-  it("detecta SQLite corrupto y rutas de manifest fuera del pack", async () => {
+  it("detects corrupt SQLite and manifest paths outside the pack", async () => {
     const corrupt = await tempDir("ibmi-pack-corrupt-");
     await fs.mkdir(path.join(corrupt, "raw"), { recursive: true });
     await fs.mkdir(path.join(corrupt, "normalized"), { recursive: true });
     const doc = { ...sampleDocument("escape"), rawHtmlPath: "../escape.html" };
-    await fs.writeFile(path.join(corrupt, "normalized", "doc.txt"), "texto", "utf8");
+    await fs.writeFile(path.join(corrupt, "normalized", "doc.txt"), "text", "utf8");
     await fs.writeFile(path.join(corrupt, "manifest.json"), JSON.stringify({
       corpusVersion: "bad",
       generatedAt: new Date(0).toISOString(),
@@ -131,10 +131,10 @@ describe("resolución e integridad de data packs", () => {
 
     const result = await verifyDataPack(corrupt);
     expect(result.ok).toBe(false);
-    expect(result.issues.join("\n")).toMatch(/Ruta inválida|SQLite inválido|SQLite sin tabla/i);
+    expect(result.issues.join("\n")).toMatch(/Invalid path|Invalid SQLite|SQLite missing required table/i);
   });
 
-  it("instala de forma atómica y elimina residuos del pack anterior", async () => {
+  it("installs atomically and removes leftovers from the previous pack", async () => {
     const sourceA = await tempDir("ibmi-pack-a-");
     const sourceB = await tempDir("ibmi-pack-b-");
     const targetParent = await tempDir("ibmi-pack-target-");
@@ -153,24 +153,24 @@ describe("resolución e integridad de data packs", () => {
     expect(fsSync.existsSync(path.join(target, "raw", "stale.html"))).toBe(false);
   });
 
-  it("rechaza normalized_text_path del SQLite que intenta escapar del pack", async () => {
+  it("rejects SQLite normalized_text_path that tries to escape the pack", async () => {
     const pack = await tempDir("ibmi-pack-db-traversal-");
     await createValidPack(pack, "doc-traversal");
     const db = new Database(path.join(pack, "ibmi-docs.sqlite"));
-    const externalName = `${path.basename(pack)}-secreto.txt`;
+    const externalName = `${path.basename(pack)}-secret.txt`;
     db.prepare("UPDATE documents SET normalized_text_path = ? WHERE id = ?")
       .run(`../${externalName}`, "doc-traversal");
     db.close();
     const externalFile = path.join(path.dirname(pack), externalName);
     tempRoots.push(externalFile);
-    await fs.writeFile(externalFile, "no debe ser legible", "utf8");
+    await fs.writeFile(externalFile, "must not be readable", "utf8");
 
     const verification = await verifyDataPack(pack);
     expect(verification.ok).toBe(false);
-    expect(verification.issues.join("\n")).toMatch(/Ruta normalizada inválida|fuera del directorio permitido/i);
+    expect(verification.issues.join("\n")).toMatch(/Invalid normalized path|outside allowed directory/i);
   });
 
-  it("rechaza un directorio usado como normalized_text_path", async () => {
+  it("rejects a directory used as normalized_text_path", async () => {
     const pack = await tempDir("ibmi-pack-db-directory-");
     await createValidPack(pack, "doc-directory");
     const db = new Database(path.join(pack, "ibmi-docs.sqlite"));
@@ -180,10 +180,10 @@ describe("resolución e integridad de data packs", () => {
 
     const verification = await verifyDataPack(pack);
     expect(verification.ok).toBe(false);
-    expect(verification.issues.join("\n")).toMatch(/no es un archivo regular/i);
+    expect(verification.issues.join("\n")).toMatch(/not a regular file/i);
   });
 
-  it("valida un pack runtime sin HTML crudo cuando conserva SQLite y texto normalizado", async () => {
+  it("validates a runtime pack without raw HTML when it keeps SQLite and normalized text", async () => {
     const pack = await tempDir("ibmi-pack-runtime-");
     await createValidPack(pack, "doc-runtime");
     await fs.rm(path.join(pack, "raw"), { recursive: true, force: true });
@@ -192,7 +192,7 @@ describe("resolución e integridad de data packs", () => {
     expect(verification.ok).toBe(true);
   });
 
-  it("no confunde un hash que contiene 52070 con un endpoint local", async () => {
+  it("does not confuse a hash containing 52070 with a local endpoint", async () => {
     const pack = await tempDir("ibmi-pack-hash-");
     const manifest = await createValidPack(pack, "doc-hash");
     manifest.documents[0].sha256 = "8dd93ab1aba52070d16ec1f2ca1d47026b644915424c61aa29bf8436fbef3570";
@@ -200,13 +200,13 @@ describe("resolución e integridad de data packs", () => {
 
     const result = await lintContribution(pack);
     expect(result.ok).toBe(true);
-    expect(result.issues).not.toContain("No incluyas endpoints locales/RDi en contribuciones redistribuibles.");
+    expect(result.issues).not.toContain("Do not include local/RDi endpoints in redistributable contributions.");
     const verification = await verifyDataPack(pack);
     expect(verification.ok).toBe(true);
-    expect(verification.issues).not.toContain("El manifest contiene referencias loopback/RDi temporales no aptas para runtime.");
+    expect(verification.issues).not.toContain("Manifest contains temporary loopback/RDi references unsuitable for runtime.");
   });
 
-  it("rechaza una URL de documento que conserve el endpoint temporal RDi", async () => {
+  it("rejects a document URL that keeps the temporary RDi endpoint", async () => {
     const pack = await tempDir("ibmi-pack-loopback-");
     const manifest = await createValidPack(pack, "doc-loopback");
     manifest.documents[0].originalUrl = "http://127.0.0.1:52070/help/topic.html";
@@ -214,6 +214,6 @@ describe("resolución e integridad de data packs", () => {
 
     const result = await lintContribution(pack);
     expect(result.ok).toBe(false);
-    expect(result.issues).toContain("No incluyas endpoints locales/RDi en contribuciones redistribuibles.");
+    expect(result.issues).toContain("Do not include local/RDi endpoints in redistributable contributions.");
   });
 });

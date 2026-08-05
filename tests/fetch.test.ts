@@ -23,7 +23,7 @@ async function serve(body: Buffer, declareLength = true): Promise<string> {
   servers.push(server);
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
-  if (!address || typeof address === "string") throw new Error("No se obtuvo puerto HTTP de prueba.");
+  if (!address || typeof address === "string") throw new Error("Test HTTP port was not obtained.");
   return `http://127.0.0.1:${address.port}/pack.tgz`;
 }
 
@@ -33,8 +33,8 @@ async function destination(): Promise<string> {
   return path.join(root, "pack.tgz");
 }
 
-describe("descarga streaming", () => {
-  it("materializa el archivo sin acumular el asset completo en memoria", async () => {
+describe("streaming download", () => {
+  it("materializes the file without buffering the full asset in memory", async () => {
     const body = Buffer.alloc(256 * 1024, 0x5a);
     const url = await serve(body);
     const file = await destination();
@@ -44,23 +44,23 @@ describe("descarga streaming", () => {
     expect(await fs.readFile(file)).toEqual(body);
   });
 
-  it("corta una respuesta chunked que supera el límite y elimina parciales", async () => {
+  it("truncates a chunked response that exceeds the limit and removes partial files", async () => {
     const body = Buffer.alloc(64 * 1024, 0x41);
     const url = await serve(body, false);
     const file = await destination();
 
-    await expect(downloadFileWithTimeout(url, file, { maxBytes: 1024 })).rejects.toThrow(/máximo permitido/i);
+    await expect(downloadFileWithTimeout(url, file, { maxBytes: 1024 })).rejects.toThrow(/exceeds the maximum|too large/i);
     const entries = await fs.readdir(path.dirname(file));
     expect(entries).toEqual([]);
   });
 
-  it("rechaza límites inválidos antes de iniciar una descarga", async () => {
+  it("rejects invalid limits before starting a download", async () => {
     const file = await destination();
     await expect(downloadFileWithTimeout("http://127.0.0.1:1/no-fetch", file, { maxBytes: Number.NaN }))
-      .rejects.toThrow(/maxBytes debe ser/i);
+      .rejects.toThrow(/maxBytes must be/i);
   });
 
-  it("aborta por timeout y elimina el archivo parcial", async () => {
+  it("aborts on timeout and removes the partial file", async () => {
     const server = http.createServer((_request, response) => {
       response.statusCode = 200;
       response.setHeader("content-type", "application/gzip");
@@ -69,11 +69,11 @@ describe("descarga streaming", () => {
     servers.push(server);
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     const address = server.address();
-    if (!address || typeof address === "string") throw new Error("No se obtuvo puerto HTTP de prueba.");
+    if (!address || typeof address === "string") throw new Error("Test HTTP port was not obtained.");
     const file = await destination();
 
     await expect(downloadFileWithTimeout(`http://127.0.0.1:${address.port}/slow`, file, { timeoutMs: 20 }))
-      .rejects.toThrow(/Timeout descargando/i);
+      .rejects.toThrow(/Timeout downloading/i);
     expect(await fs.readdir(path.dirname(file))).toEqual([]);
   });
 });

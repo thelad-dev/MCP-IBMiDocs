@@ -5,9 +5,9 @@ import { loadPackageVersion } from "../src/util/packageVersion.js";
 import { buildEmbeddingChunkBodies } from "../src/ingest/packBuilder.js";
 import fs from "node:fs";
 
-// Regresión: el HTML de ayuda trae scripts/frames de Eclipse, pero el corpus debe quedarse con texto útil.
-describe("normalización documental", () => {
-  it("extrae título, versión y limpia scripts", () => {
+// Regression: help HTML includes Eclipse scripts/frames, but the corpus must keep useful text.
+describe("document normalization", () => {
+  it("extracts title, version, and strips scripts", () => {
     const html = `<html lang="en-us"><head><meta name="DC.title" content="ILE RPG Reference"><meta name="version" content="7.6"></head><body><script>alert(1)</script><h1>ILE RPG Reference</h1><p>CRTRPGMOD creates modules.</p></body></html>`;
     const doc = extractDocumentContent(html);
     expect(doc.title).toBe("ILE RPG Reference");
@@ -16,13 +16,13 @@ describe("normalización documental", () => {
     expect(doc.text).not.toContain("alert");
   });
 
-  it("clasifica documentos IBM i por categoría técnica", () => {
+  it("classifies IBM i documents by technical category", () => {
     expect(inferCategory({ title: "RNF5393", text: "Compiler diagnostic message" })).toBe("mensajes-rnf");
     expect(inferCategory({ title: "Control language", text: "CLLE command" })).toBe("cl-clle");
     expect(inferCategory({ title: "DDS physical file", text: "PF LF" })).toBe("dds");
   });
 
-  it("preserva estructura útil de tablas, listas y bloques de código", () => {
+  it("preserves useful structure from tables, lists, and code blocks", () => {
     const html = `
       <html><head><meta name="DC.title" content="CRTRPGMOD Command"></head>
       <body>
@@ -40,7 +40,7 @@ describe("normalización documental", () => {
     expect(doc.text).toContain("CRTRPGMOD MODULE(MYLIB/HELLO)");
   });
 
-  it("crea chunks atómicos para entradas de índices documentales", () => {
+  it("creates atomic chunks for documentary index entries", () => {
     const text = [
       "CL command finder",
       "",
@@ -62,7 +62,7 @@ describe("normalización documental", () => {
     expect(chunks).toContain("RLU report layout utility");
   });
 
-  it("no genera pasajes mayores al máximo que puede representar el Transformer", () => {
+  it("does not generate passages larger than the Transformer can represent", () => {
     const oversizedTable = Array.from({ length: 120 }, (_, index) =>
       `PARAM${index} | Description for parameter ${index} with choices and operational notes.`
     ).join("\n");
@@ -74,14 +74,14 @@ describe("normalización documental", () => {
   });
 });
 
-describe("anti dependencia runtime RDi", () => {
-  it("el servidor runtime no contiene endpoint local temporal", () => {
+describe("anti RDi runtime dependency", () => {
+  it("runtime server does not contain a temporary local endpoint", () => {
     const server = fs.readFileSync(new URL("../src/server.ts", import.meta.url), "utf8");
     expect(server).not.toContain("52070");
     expect(server).not.toContain("export-rdi");
   });
 
-  it("el runtime documental no reintroduce clasificadores, presets ni rescates no neuronales", () => {
+  it("documentary runtime does not reintroduce classifiers, presets, or non-neural rescues", () => {
     const runtimeSource = [
       fs.readFileSync(new URL("../src/server.ts", import.meta.url), "utf8"),
       fs.readFileSync(new URL("../src/cli.ts", import.meta.url), "utf8"),
@@ -94,17 +94,17 @@ describe("anti dependencia runtime RDi", () => {
     expect(runtimeSource).not.toMatch(/classifyAssistIntentNeural|NeuralAssistIntentProfile|neuralIntentClassifier|PROTOTYPES|SEMANTIC_EXPANSIONS|CONCEPT_RULES|CATEGORY_CONCEPTS|IBM_I_COMMAND_ALIASES|semanticQueryExpansions|LANGUAGE_PRESETS|resolvePreset|buildAssistIntentProfile|extractSemanticEntityAnchors|inferAssistAxisForQuery|classifyResolveIntent|semanticVector/);
   });
 
-  it("el data pack distribuible no publica URLs loopback de bootstrap", () => {
+  it("distributable data pack does not publish bootstrap loopback URLs", () => {
     const manifestUrl = new URL("../data/pack/manifest.json", import.meta.url);
     if (!fs.existsSync(manifestUrl)) return;
     const manifest = fs.readFileSync(manifestUrl, "utf8");
-    // Se rechazan endpoints loopback reales. No se buscan dígitos sueltos:
-    // un SHA-256 puede contener "52070" por azar sin representar una URL.
+    // Reject real loopback endpoints. Do not search for loose digits:
+    // a SHA-256 may contain "52070" by chance without representing a URL.
     expect(manifest).not.toMatch(/https?:\/\/(?:127\.0\.0\.1|localhost)(?::52070)?(?:[/?#]|$)/i);
     expect(manifest).toContain("rdi-help-bootstrap://local-export");
   });
 
-  it("los bins npm apuntan a la salida real de TypeScript", () => {
+  it("npm bins point to the real TypeScript output", () => {
     const packageJson = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
       bin: Record<string, string>;
     };
@@ -112,7 +112,7 @@ describe("anti dependencia runtime RDi", () => {
     expect(packageJson.bin["ibmi-docs"].replace(/^\.\//, "")).toBe("dist/src/cli.js");
   });
 
-  it("el runtime reporta la versión real del paquete y no un literal obsoleto", () => {
+  it("runtime reports the real package version, not an obsolete literal", () => {
     const packageJson = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
       version: string;
     };
@@ -122,7 +122,7 @@ describe("anti dependencia runtime RDi", () => {
     expect(server).not.toContain('version: "0.6.0"');
   });
 
-  it("mantiene sincronizado el paquete con un manifiesto de assets internamente coherente", () => {
+  it("keeps the package synchronized with an internally coherent asset manifest", () => {
     const packageJson = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
       version: string;
     };
@@ -139,14 +139,14 @@ describe("anti dependencia runtime RDi", () => {
     expect(runtimeAssets.checks.sqliteSha256).toMatch(/^[a-f0-9]{64}$/);
     expect(runtimeAssets.checks.normalizedTreeSha256).toMatch(/^[a-f0-9]{64}$/);
     for (const asset of Object.values(runtimeAssets.assets)) {
-      // Los modelos y el corpus son inmutables: una versión nueva puede reutilizar
-      // una release anterior, pero nunca apuntar a una ruta o nombre contradictorio.
+      // Models and corpus are immutable: a new version may reuse
+      // a previous release, but must never point to a contradictory path or name.
       expect(asset.url).toContain(`/releases/download/${runtimeAssets.releaseTag}/`);
       expect(new URL(asset.url).pathname.endsWith(`/${asset.fileName}`)).toBe(true);
     }
   });
 
-  it("no expone tools de mantenimiento o sincronización en runtime de usuario", () => {
+  it("does not expose maintenance or sync tools in user runtime", () => {
     const previousAllowNetworkSync = process.env.IBMI_DOCS_ALLOW_NETWORK_SYNC;
     const previousToolProfile = process.env.IBMI_DOCS_TOOL_PROFILE;
     delete process.env.IBMI_DOCS_ALLOW_NETWORK_SYNC;
@@ -171,7 +171,7 @@ describe("anti dependencia runtime RDi", () => {
     }
   });
 
-  it("expone tools avanzadas cuando el operador usa perfil full", () => {
+  it("exposes advanced tools when the operator uses the full profile", () => {
     const previousToolProfile = process.env.IBMI_DOCS_TOOL_PROFILE;
     process.env.IBMI_DOCS_TOOL_PROFILE = "full";
     try {
@@ -191,7 +191,7 @@ describe("anti dependencia runtime RDi", () => {
     }
   });
 
-  it("expone ibmi_docs_sync solo cuando el operador habilita perfil full y sincronización de red", () => {
+  it("exposes ibmi_docs_sync only when the operator enables full profile and network sync", () => {
     const previousAllowNetworkSync = process.env.IBMI_DOCS_ALLOW_NETWORK_SYNC;
     const previousToolProfile = process.env.IBMI_DOCS_TOOL_PROFILE;
     process.env.IBMI_DOCS_TOOL_PROFILE = "full";
@@ -207,7 +207,7 @@ describe("anti dependencia runtime RDi", () => {
     }
   });
 
-  it("no expone sync aunque haya red habilitada si el perfil sigue siendo agent", () => {
+  it("does not expose sync even with network enabled if the profile remains agent", () => {
     const previousAllowNetworkSync = process.env.IBMI_DOCS_ALLOW_NETWORK_SYNC;
     const previousToolProfile = process.env.IBMI_DOCS_TOOL_PROFILE;
     process.env.IBMI_DOCS_ALLOW_NETWORK_SYNC = "1";
@@ -224,8 +224,8 @@ describe("anti dependencia runtime RDi", () => {
   });
 });
 
-describe("dataset de preguntas de desarrollo", () => {
-  it("mantiene un registry auditable y seguro para fuentes Q&A", () => {
+describe("development question dataset", () => {
+  it("keeps an auditable, safe registry for Q&A sources", () => {
     const registry = JSON.parse(fs.readFileSync(new URL("./fixtures/question-bank.sources.json", import.meta.url), "utf8")) as {
       sources: Array<{
         id?: string;
@@ -262,7 +262,7 @@ describe("dataset de preguntas de desarrollo", () => {
     }
   });
 
-  it("conserva el cache curado de IBMiSkills como fixture reproducible", () => {
+  it("keeps the curated IBMiSkills cache as a reproducible fixture", () => {
     const cache = JSON.parse(fs.readFileSync(new URL("./fixtures/dev-question-bank.ibmiskills-cache.json", import.meta.url), "utf8")) as Array<{
       question?: string;
       expectedAnswerSummary?: string;

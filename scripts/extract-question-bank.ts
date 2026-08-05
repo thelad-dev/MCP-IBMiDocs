@@ -152,7 +152,7 @@ const DEFAULT_PDF = "C:\\Users\\azast\\Downloads\\kupdf.net_master-question-bank
 const DEFAULT_OUT = path.resolve("tests", "fixtures", "dev-question-bank.global.json");
 const DEFAULT_SOURCES = path.resolve("tests", "fixtures", "question-bank.sources.json");
 const DEFAULT_CACHE_DIR = path.resolve("data", "eval", "question-bank", "cache");
-const LICENSE_NOTE = "Fuente comunitaria/educativa indicada por el mantenedor; fixture usado solo para validación de desarrollo, no para runtime del MCP.";
+const LICENSE_NOTE = "Community/educational source indicated by the maintainer; fixture used only for development validation, not for MCP runtime.";
 const REQUEST_TIMEOUT_MS = 30_000;
 const MAX_WEB_PAGES = 80;
 const BROWSER_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
@@ -261,7 +261,7 @@ function parseArgs(argv: string[]): ExtractOptions {
 
 function loadSourceRegistry(registryPath: string): QuestionBankSourceRegistry {
   const parsed = JSON.parse(fs.readFileSync(registryPath, "utf8")) as QuestionBankSourceRegistry;
-  if (!Array.isArray(parsed.sources)) throw new Error(`Registry de fuentes inválido: ${registryPath}`);
+  if (!Array.isArray(parsed.sources)) throw new Error(`Invalid source registry: ${registryPath}`);
   return parsed;
 }
 
@@ -287,9 +287,9 @@ async function extractRegistryCases(registryPath: string, options: ExtractOption
           const html = await fetchText(url);
           const pageCases = extractCasesFromHtml(url, html, source);
           cases.push(...pageCases);
-          console.error(`web ${pageCases.length.toString().padStart(3, " ")} casos <- ${source.id} ${url}`);
+          console.error(`web ${pageCases.length.toString().padStart(3, " ")} cases <- ${source.id} ${url}`);
         } catch (error) {
-          console.warn(`No se pudo extraer ${source.id} ${url}: ${formatError(error)}`);
+          console.warn(`Could not extract ${source.id} ${url}: ${formatError(error)}`);
         }
       }
     } else if (source.kind === "pdf") {
@@ -300,36 +300,36 @@ async function extractRegistryCases(registryPath: string, options: ExtractOption
         try {
           pdfInputs.push({ path: await downloadRemotePdf(pdfUrl, source, options), url: pdfUrl });
         } catch (error) {
-          console.warn(`PDF remoto no disponible para ${source.id}: ${pdfUrl}. ${formatError(error)}`);
+          console.warn(`Remote PDF unavailable for ${source.id}: ${pdfUrl}. ${formatError(error)}`);
         }
       }
       for (const pdfInput of pdfInputs) {
         const pdfPath = pdfInput.path;
         if (!pdfPath || !fs.existsSync(pdfPath)) {
-          console.warn(`PDF no disponible para ${source.id}: ${pdfPath || "<sin ruta>"}`);
+          console.warn(`PDF unavailable for ${source.id}: ${pdfPath || "<no path>"}`);
           continue;
         }
         const pdfCases = extractPdfCases(pdfPath, source, pdfInput.url);
         cases.push(...pdfCases);
-        console.error(`pdf ${pdfCases.length.toString().padStart(3, " ")} casos <- ${source.id} ${pdfInput.url ?? pdfPath}`);
+        console.error(`pdf ${pdfCases.length.toString().padStart(3, " ")} cases <- ${source.id} ${pdfInput.url ?? pdfPath}`);
       }
     } else if (source.kind === "fixture") {
       const fixturePath = source.path ? path.resolve(source.path) : "";
       if (!fixturePath || !fs.existsSync(fixturePath)) {
-        console.warn(`Fixture no disponible para ${source.id}: ${fixturePath || "<sin ruta>"}`);
+        console.warn(`Fixture unavailable for ${source.id}: ${fixturePath || "<no path>"}`);
         continue;
       }
       const fixtureCases = extractFixtureCases(fixturePath, source);
       cases.push(...fixtureCases);
-      console.error(`fixture ${fixtureCases.length.toString().padStart(3, " ")} casos <- ${source.id} ${fixturePath}`);
+      console.error(`fixture ${fixtureCases.length.toString().padStart(3, " ")} cases <- ${source.id} ${fixturePath}`);
     } else if (source.kind === "stackexchange") {
       const stackExchangeCases = await extractStackExchangeCases(source, options);
       cases.push(...stackExchangeCases);
-      console.error(`stackexchange ${stackExchangeCases.length.toString().padStart(3, " ")} casos <- ${source.id}`);
+      console.error(`stackexchange ${stackExchangeCases.length.toString().padStart(3, " ")} cases <- ${source.id}`);
     } else if (source.kind === "allinterview") {
       const allInterviewCases = await extractAllInterviewCases(source, options);
       cases.push(...allInterviewCases);
-      console.error(`allinterview ${allInterviewCases.length.toString().padStart(3, " ")} casos <- ${source.id}`);
+      console.error(`allinterview ${allInterviewCases.length.toString().padStart(3, " ")} cases <- ${source.id}`);
     }
   }
   return cases;
@@ -337,7 +337,7 @@ async function extractRegistryCases(registryPath: string, options: ExtractOption
 
 function extractFixtureCases(fixturePath: string, source: QuestionBankSource): ExtractedQuestionBankCase[] {
   const parsed = JSON.parse(fs.readFileSync(fixturePath, "utf8")) as ExtractedQuestionBankCase[];
-  if (!Array.isArray(parsed)) throw new Error(`Fixture de preguntas inválido: ${fixturePath}`);
+  if (!Array.isArray(parsed)) throw new Error(`Invalid question fixture: ${fixturePath}`);
   return parsed
     .filter((item) => item?.question && item?.expectedAnswerSummary)
     .map((item, index) => ({
@@ -359,7 +359,7 @@ async function extractStackExchangeCases(source: QuestionBankSource, options: Ex
     const cached = JSON.parse(fs.readFileSync(cachePath, "utf8")) as ExtractedQuestionBankCase[];
     if (Array.isArray(cached)) {
       const filtered = filterStackExchangeCachedCases(cached, source);
-      console.error(`stackexchange cache ${filtered.length.toString().padStart(3, " ")} casos <- ${cachePath}`);
+      console.error(`stackexchange cache ${filtered.length.toString().padStart(3, " ")} cases <- ${cachePath}`);
       return filtered;
     }
   }
@@ -384,7 +384,7 @@ async function extractStackExchangeCases(source: QuestionBankSource, options: Ex
           filter: "withbody"
         });
       } catch (error) {
-        console.warn(`Stack Exchange: se detiene paginación de tag ${tag} en página ${page}: ${formatError(error)}`);
+        console.warn(`Stack Exchange: stopping tag ${tag} pagination at page ${page}: ${formatError(error)}`);
         break;
       }
       for (const question of response.items ?? []) {
@@ -410,7 +410,7 @@ async function extractStackExchangeCases(source: QuestionBankSource, options: Ex
           filter: "withbody"
         });
       } catch (error) {
-        console.warn(`Stack Exchange: se detiene búsqueda "${query}" en página ${page}: ${formatError(error)}`);
+        console.warn(`Stack Exchange: stopping search "${query}" at page ${page}: ${formatError(error)}`);
         break;
       }
       for (const question of response.items ?? []) {
@@ -433,7 +433,7 @@ async function extractStackExchangeCases(source: QuestionBankSource, options: Ex
         filter: "withbody"
       });
     } catch (error) {
-      console.warn(`Stack Exchange: no se pudieron recuperar respuestas para lote ${ids[0]}..${ids[ids.length - 1]}: ${formatError(error)}`);
+      console.warn(`Stack Exchange: could not fetch answers for batch ${ids[0]}..${ids[ids.length - 1]}: ${formatError(error)}`);
       continue;
     }
     for (const answer of response.items ?? []) {
@@ -467,7 +467,7 @@ async function extractStackExchangeCases(source: QuestionBankSource, options: Ex
       quality: classifyQuality(answerText, `${questionTitle}\n${questionBody}\n${answerText}`),
       extractionExtras: {
         url: bestAnswer.link ?? question.link,
-        license: "Stack Exchange Network content; CC BY-SA family according to Stack Exchange terms. Mantener atribución por URL, questionId, answerId y autor.",
+        license: "Stack Exchange Network content; CC BY-SA family according to Stack Exchange terms. Preserve attribution by URL, questionId, answerId, and author.",
         tags: question.tags ?? [],
         questionId: question.question_id,
         answerId: bestAnswer.answer_id,
@@ -484,7 +484,7 @@ async function extractStackExchangeCases(source: QuestionBankSource, options: Ex
   if (cases.length > 0) {
     fs.mkdirSync(path.dirname(cachePath), { recursive: true });
     fs.writeFileSync(cachePath, `${JSON.stringify(cases, null, 2)}\n`, "utf8");
-    console.error(`stackexchange cache escrito ${cases.length.toString().padStart(3, " ")} casos -> ${cachePath}`);
+    console.error(`stackexchange cache written ${cases.length.toString().padStart(3, " ")} cases -> ${cachePath}`);
   }
 
   return cases;
@@ -494,7 +494,7 @@ function filterStackExchangeCachedCases(cases: ExtractedQuestionBankCase[], sour
   const minUnacceptedScore = source.minAnswerScore ?? 1;
   const hasPolicyMetadata = cases.every((item) => item.extraction.selectionPolicy === "accepted-answer-first-else-top-positive-score" && item.extraction.answerRank === 1);
   if (!hasPolicyMetadata) {
-    console.warn(`Stack Exchange cache ${source.id}: cache previo sin metadata completa de política; se filtra por accepted=true o score>=${minUnacceptedScore}, y una futura extracción con --refresh-cache reescribirá selectionPolicy.`);
+    console.warn(`Stack Exchange cache ${source.id}: previous cache lacks full policy metadata; filtering by accepted=true or score>=${minUnacceptedScore}, and a future extraction with --refresh-cache will rewrite selectionPolicy.`);
   }
   return cases.filter((item) => item.extraction.accepted || (item.extraction.answerScore ?? Number.NEGATIVE_INFINITY) >= minUnacceptedScore);
 }
@@ -540,7 +540,7 @@ function buildStackExchangeQuestionText(title: string, body: string): string {
   const cleanBody = cleanBlockText(body);
   if (!cleanBody || fold(cleanBody).startsWith(fold(cleanTitle))) return cleanTitle;
   const bodyExcerpt = cleanBody.split("\n").slice(0, 4).join(" ").slice(0, 700).trim();
-  return `${cleanTitle}\n\nContexto de la pregunta original: ${bodyExcerpt}`;
+  return `${cleanTitle}\n\nOriginal question context: ${bodyExcerpt}`;
 }
 
 function htmlToPlainText(html: string): string {
@@ -584,7 +584,7 @@ async function resolveWebSourceUrls(source: QuestionBankSource): Promise<string[
     try {
       discovered.push(...await discoverWebPages(seed));
     } catch (error) {
-      console.warn(`No se pudo descubrir enlaces para ${source.id} desde ${seed}: ${formatError(error)}`);
+      console.warn(`Could not discover links for ${source.id} from ${seed}: ${formatError(error)}`);
     }
   }
   return uniqueStrings([...explicit, ...discovered]).slice(0, MAX_WEB_PAGES);
@@ -630,10 +630,10 @@ async function downloadRemotePdf(url: string, source: QuestionBankSource, option
       "user-agent": BROWSER_USER_AGENT
     }
   });
-  if (!response.ok) throw new Error(`HTTP ${response.status} al descargar PDF ${url}`);
+  if (!response.ok) throw new Error(`HTTP ${response.status} downloading PDF ${url}`);
   const buffer = Buffer.from(await response.arrayBuffer());
   if (buffer.length < 5 || buffer.subarray(0, 5).toString("utf8") !== "%PDF-") {
-    throw new Error(`La URL no devolvió un PDF válido (${buffer.length} bytes)`);
+    throw new Error(`URL did not return a valid PDF (${buffer.length} bytes)`);
   }
   fs.writeFileSync(pdfPath, buffer);
   return pdfPath;
@@ -659,7 +659,7 @@ function fetchTextWithCurl(url: string, cause: unknown): string {
     maxBuffer: 40 * 1024 * 1024
   });
   if (result.status !== 0 || !result.stdout) {
-    throw new Error(`No se pudo descargar ${url}. fetch=${String(cause)} curl=${result.stderr || `exit ${result.status}`}`);
+    throw new Error(`Could not download ${url}. fetch=${String(cause)} curl=${result.stderr || `exit ${result.status}`}`);
   }
   return result.stdout;
 }
@@ -695,7 +695,7 @@ except Exception as requests_error:
     maxBuffer: 40 * 1024 * 1024
   });
   if (result.status !== 0 || !result.stdout) {
-    throw new Error(`No se pudo descargar ${url}. fetch=${String(fetchCause)} curl=${String(curlCause)} python=${result.stderr || `exit ${result.status}`}`);
+    throw new Error(`Could not download ${url}. fetch=${String(fetchCause)} curl=${String(curlCause)} python=${result.stderr || `exit ${result.status}`}`);
   }
   return result.stdout;
 }
@@ -727,7 +727,7 @@ async function discoverWebPages(seedUrl: string): Promise<string[]> {
       add(href);
     });
   } catch (error) {
-    console.warn(`No se pudo descubrir enlaces desde ${seedUrl}: ${formatError(error)}`);
+    console.warn(`Could not discover links from ${seedUrl}: ${formatError(error)}`);
   }
 
   return Array.from(urls.values()).slice(0, MAX_WEB_PAGES);
@@ -753,9 +753,9 @@ async function extractWebCases(siteUrl: string): Promise<ExtractedQuestionBankCa
         redistributable: true
       });
       cases.push(...pageCases);
-      console.error(`web ${pageCases.length.toString().padStart(3, " ")} casos <- ${pageUrl}`);
+      console.error(`web ${pageCases.length.toString().padStart(3, " ")} cases <- ${pageUrl}`);
     } catch (error) {
-      console.warn(`No se pudo extraer ${pageUrl}: ${formatError(error)}`);
+      console.warn(`Could not extract ${pageUrl}: ${formatError(error)}`);
     }
   }
   return cases;
@@ -836,7 +836,7 @@ async function extractAllInterviewCases(source: QuestionBankSource, options: Ext
   if (!options.refreshCache && fs.existsSync(cachePath)) {
     const cached = JSON.parse(fs.readFileSync(cachePath, "utf8")) as ExtractedQuestionBankCase[];
     if (Array.isArray(cached)) {
-      console.error(`allinterview cache ${cached.length.toString().padStart(3, " ")} casos <- ${cachePath}`);
+      console.error(`allinterview cache ${cached.length.toString().padStart(3, " ")} cases <- ${cachePath}`);
       return cached;
     }
   }
@@ -853,7 +853,7 @@ async function extractAllInterviewCases(source: QuestionBankSource, options: Ext
       }
       if (detailUrls.size >= maxQuestions) break;
     } catch (error) {
-      console.warn(`AllInterview: no se pudo leer categoría ${pageUrl}: ${formatError(error)}`);
+      console.warn(`AllInterview: could not read category ${pageUrl}: ${formatError(error)}`);
     }
   }
 
@@ -864,10 +864,10 @@ async function extractAllInterviewCases(source: QuestionBankSource, options: Ext
     try {
       const html = await fetchText(detailUrl);
       const detailCases = extractAllInterviewDetailCases(detailUrl, html, source);
-      console.error(`allinterview ${detailCases.length.toString().padStart(3, " ")} casos <- ${index + 1}/${detailUrlList.length} ${detailUrl}`);
+      console.error(`allinterview ${detailCases.length.toString().padStart(3, " ")} cases <- ${index + 1}/${detailUrlList.length} ${detailUrl}`);
       return { index, cases: detailCases };
     } catch (error) {
-      console.warn(`AllInterview: no se pudo leer detalle ${detailUrl}: ${formatError(error)}`);
+      console.warn(`AllInterview: could not read detail ${detailUrl}: ${formatError(error)}`);
       return { index, cases: [] as ExtractedQuestionBankCase[] };
     }
   })));
@@ -878,7 +878,7 @@ async function extractAllInterviewCases(source: QuestionBankSource, options: Ext
   if (cases.length > 0) {
     fs.mkdirSync(path.dirname(cachePath), { recursive: true });
     fs.writeFileSync(cachePath, `${JSON.stringify(cases, null, 2)}\n`, "utf8");
-    console.error(`allinterview cache escrito ${cases.length.toString().padStart(3, " ")} casos -> ${cachePath}`);
+    console.error(`allinterview cache written ${cases.length.toString().padStart(3, " ")} cases -> ${cachePath}`);
   }
   return cases;
 }
@@ -909,7 +909,7 @@ async function discoverAllInterviewCategoryPages(source: QuestionBankSource): Pr
         if (!visited.has(resolved.href) && !queue.includes(resolved.href) && queue.length < maxPages * 2) queue.push(resolved.href);
       });
     } catch (error) {
-      console.warn(`AllInterview: no se pudo descubrir desde ${pageUrl}: ${formatError(error)}`);
+      console.warn(`AllInterview: could not discover from ${pageUrl}: ${formatError(error)}`);
     }
   }
   return Array.from(visited.values());
@@ -995,7 +995,7 @@ function extractAllInterviewDetailCases(url: string, html: string, source: Quest
 }
 
 function extractPdfPages(pdfPath: string): PdfPage[] {
-  if (!fs.existsSync(pdfPath)) throw new Error(`No existe el PDF del banco de preguntas: ${pdfPath}`);
+  if (!fs.existsSync(pdfPath)) throw new Error(`Question bank PDF does not exist: ${pdfPath}`);
   const python = String.raw`
 import json
 import sys
@@ -1012,10 +1012,10 @@ print(json.dumps(pages, ensure_ascii=False))
     maxBuffer: 80 * 1024 * 1024
   });
   if (result.status !== 0) {
-    throw new Error(`Python/pypdf no pudo extraer el PDF. stderr=${result.stderr || "<vacío>"}`);
+    throw new Error(`Python/pypdf could not extract the PDF. stderr=${result.stderr || "<empty>"}`);
   }
   const parsed = JSON.parse(result.stdout) as PdfPage[];
-  if (!Array.isArray(parsed)) throw new Error("La extracción PDF no devolvió una lista de páginas.");
+  if (!Array.isArray(parsed)) throw new Error("PDF extraction did not return a page list.");
   return parsed;
 }
 
@@ -1229,8 +1229,8 @@ function parseQuestionStart(line: string): { ordinal: string; text: string } | u
     if (candidate.length >= 4 && !looksLikeOptionLine(candidate)) return { ordinal: questionMarker[1] ?? "", text: candidate };
   }
 
-  // Los bancos PDF usan tokens como QL40158/QS30001; no debemos confundir
-  // palabras normales como "Questions" con un identificador de pregunta.
+  // PDF banks use tokens like QL40158/QS30001; do not confuse
+  // normal words like "Questions" with a question identifier.
   const coded = line.match(/^\s*(Q(?=[A-Z0-9]*\d)[A-Z0-9]{2,})\s+(.+)$/i);
   if (coded) {
     const candidate = cleanInlineText(coded[2] ?? "");
@@ -1364,24 +1364,24 @@ function looksLikeQuestionBankNoise(question: string, answer: string): boolean {
   ].filter((signal) => combined.includes(signal)).length;
   const hasStrongIbmiSignal = hasQuestionBankTechnicalSignal(question, answer);
 
-  // Ruido comercial/educativo: sirve para navegación humana, pero no como ground
-  // truth técnico del MCP. Meterlo al gate termina castigando al motor por no
-  // contestar marketing de academias. Y sí, eso sería probar un destornillador
-  // midiendo si hace buen café.
+  // Commercial/educational noise: useful for human navigation, but not as MCP
+  // technical ground truth. Adding it to the gate ends up penalizing the engine for not
+  // answering academy marketing. Yes, that would be testing a screwdriver
+  // by measuring whether it makes good coffee.
   if (isCommercialTrainingNoise(combined)) return true;
 
-  // Preguntas truncadas de PDFs/HTML mal extraídos no tienen intención completa.
-  // Si entran al lote, el evaluador compara contra una sombra de pregunta.
+  // Truncated questions from poorly extracted PDFs/HTML lack full intent.
+  // If they enter the batch, the evaluator compares against a shadow question.
   if (isTruncatedQuestionBankQuestion(question)) return true;
 
-  // Algunos bancos mezclan preguntas genéricas ("length of Signature") con
-  // respuestas de un dominio no IBM i. Si no hay señal técnica fuerte, se excluye
-  // en la etapa de desarrollo para evitar falsos negativos del MCP documental.
+  // Some banks mix generic questions ("length of Signature") with
+  // answers from a non-IBM i domain. Without strong technical signal, exclude
+  // at the development stage to avoid false negatives from the documentary MCP.
   if (!hasStrongIbmiSignal && isLowContextGenericQuestionBankCase(question, answer)) return true;
 
-  // Páginas agregadoras tipo preview mezclan títulos/documentos ajenos. Si hay
-  // varias señales no IBM i, el caso no es confiable aunque aparezca "AS400" en
-  // una barra lateral o breadcrumb.
+  // Preview-style aggregator pages mix unrelated titles/documents. If there are
+  // several non-IBM i signals, the case is unreliable even if "AS400" appears in
+  // a sidebar or breadcrumb.
   if (unrelatedSignals >= 2) return true;
   if (readMoreCount >= 3 && unrelatedSignals >= 1) return true;
   if (!hasStrongIbmiSignal && unrelatedSignals >= 1) return true;
@@ -1499,7 +1499,7 @@ function looksLikeQuestion(text: string): boolean {
   if (normalized.includes("?")) return true;
   if (/^(what|how|why|when|where|which|can|do|does|is|are|will|would|explain|describe|define|list|name|compare|differentiate|difference)\b/i.test(normalized)) return true;
   const hasIbmiTerm = /\b(AS\/?400|IBM\s+i|iSeries|System\s+i|RPGLE|RPG\/400|RPG400|SQLRPGLE|DB2\s+for\s+i|DB2-400|CLLE|CL\/400|DDS|QSYS|QSYS2|SNDDST|SNDPGMMSG|QCMDEXC|SBMJOB|WRKACTJOB|WRKJOB|DSPFFD|DSPFD|STRDBG|STRSRVJOB|MONMSG|OVRDBF|DCLF|RCVF|CHAIN|SETLL|READE?|READP|%[A-Z][A-Z0-9_-]*|\*[A-Z][A-Z0-9_]*)\b/i.test(normalized);
-  const hasProblemOrAction = /\b(error|issue|problem|compile|compiling|convert|conversion|retrieve|read|write|update|lock|locked|job|queue|spool|subfile|program|procedure|service|module|file|table|library|command|message|timestamp|date|time|send|mail|email|call|access|open|close|debug|submit|copy|move|delete|display|view|monitor|handle|pass|allocate|declare|create|change|set|get|select|insert|run|execute|join|override|format|field|record|parameter|api|contexto de la pregunta original|trying|need|want)\b/i.test(normalized);
+  const hasProblemOrAction = /\b(error|issue|problem|compile|compiling|convert|conversion|retrieve|read|write|update|lock|locked|job|queue|spool|subfile|program|procedure|service|module|file|table|library|command|message|timestamp|date|time|send|mail|email|call|access|open|close|debug|submit|copy|move|delete|display|view|monitor|handle|pass|allocate|declare|create|change|set|get|select|insert|run|execute|join|override|format|field|record|parameter|api|original question context|trying|need|want)\b/i.test(normalized);
   const technicalProblemTitle = hasIbmiTerm && hasProblemOrAction;
   return technicalProblemTitle;
 }
@@ -1661,7 +1661,7 @@ async function main(): Promise<void> {
     }
     if (!options.skipPdf) {
       const pdfCases = extractPdfCases(options.pdf);
-      console.error(`pdf ${pdfCases.length.toString().padStart(3, " ")} casos <- ${options.pdf}`);
+      console.error(`pdf ${pdfCases.length.toString().padStart(3, " ")} cases <- ${options.pdf}`);
       cases.push(...pdfCases);
     }
   }

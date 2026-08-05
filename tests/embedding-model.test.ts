@@ -10,8 +10,8 @@ import {
   semanticQueryText
 } from "../src/repository/neuralEmbeddings.js";
 
-describe("Transformer E5 afinado para IBM i", () => {
-  it("resuelve únicamente el modelo ONNX afinado incluido en el proyecto", () => {
+describe("fine-tuned E5 Transformer for IBM i", () => {
+  it("resolves only the fine-tuned ONNX model included in the project", () => {
     const modelPath = configuredEmbeddingModel();
     expect(configuredEmbeddingModelIdentity()).toBe("ibmi-docs/multilingual-e5-base-ibmi-v1");
     expect(fs.existsSync(path.join(modelPath, "onnx", "model_quantized.onnx"))).toBe(true);
@@ -25,11 +25,11 @@ describe("Transformer E5 afinado para IBM i", () => {
     expect(manifest.training.tunedBlindTestMrrAt10).toBeGreaterThan(manifest.training.baseBlindTestMrrAt10);
   });
 
-  it("recupera por significado y conserva las 768 dimensiones", async () => {
+  it("retrieves by meaning and keeps 768 dimensions", async () => {
     const vectors = await embedTexts([
-      semanticQueryText("¿Cómo compilo un módulo RPGLE indicando el archivo fuente?"),
-      semanticPassageText({ body: "CRTRPGMOD crea un módulo ILE RPG y SRCFILE identifica el archivo fuente." }),
-      semanticPassageText({ body: "WRKACTJOB muestra los trabajos activos del sistema." })
+      semanticQueryText("How do I compile an RPGLE module specifying the source file?"),
+      semanticPassageText({ body: "CRTRPGMOD creates an ILE RPG module and SRCFILE identifies the source file." }),
+      semanticPassageText({ body: "WRKACTJOB shows active jobs on the system." })
     ], { localOnly: true });
     expect(vectors).toHaveLength(3);
     expect(vectors.every((vector) => vector.length === 768)).toBe(true);

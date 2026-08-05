@@ -1,21 +1,21 @@
-name: Problema de instalación
-description: Reporta problemas instalando MCP o data pack.
-title: "Instalación: <resumen>"
+name: Installation issue
+description: Report problems installing MCP or Data Pack.
+title: "Installation: <summary>"
 labels: [installation]
 body:
   - type: input
     id: os
     attributes:
-      label: Sistema operativo
+      label: Operating system
     validations:
       required: true
   - type: textarea
     id: commands
     attributes:
-      label: Comandos ejecutados
+      label: Commands executed
       render: powershell
   - type: textarea
     id: output
     attributes:
-      label: Salida/error
+      label: Output/error
       render: text

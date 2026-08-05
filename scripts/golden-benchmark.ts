@@ -28,19 +28,19 @@ async function main(): Promise<void> {
     const results = await repo.search({ query: item.query, category: item.category, version: item.version, limit: 5 });
     const topTitles = results.slice(0, 5).map((hit) => hit.title);
     if (!results.length) {
-      failures.push({ ...item, reason: "sin resultados", topTitles });
+      failures.push({ ...item, reason: "no results", topTitles });
       continue;
     }
     if (item.mustBeFirstTitle && results[0]?.title !== item.mustBeFirstTitle) {
-      failures.push({ ...item, reason: `top esperado: ${item.mustBeFirstTitle}; top real: ${results[0]?.title}`, topTitles });
+      failures.push({ ...item, reason: `expected top: ${item.mustBeFirstTitle}; actual top: ${results[0]?.title}`, topTitles });
       continue;
     }
     if (item.mustContainTitle && !topTitles.some((title) => title.includes(item.mustContainTitle!))) {
-      failures.push({ ...item, reason: `no contiene título esperado en top 5: ${item.mustContainTitle}`, topTitles });
+      failures.push({ ...item, reason: `expected title missing from top 5: ${item.mustContainTitle}`, topTitles });
       continue;
     }
     if (item.mustContainTitlePattern && !new RegExp(item.mustContainTitlePattern, "i").test(topTitles.join("\n"))) {
-      failures.push({ ...item, reason: `no cumple patrón en top 5: ${item.mustContainTitlePattern}`, topTitles });
+      failures.push({ ...item, reason: `pattern not matched in top 5: ${item.mustContainTitlePattern}`, topTitles });
     }
   }
 
@@ -61,17 +61,17 @@ async function main(): Promise<void> {
   const requiredFailures = failures.filter((failure) => queries.some((query) => query.name === failure.name && (query.required || query.mustHaveResults)));
 
   if (requiredFailures.length) {
-    console.error(`Benchmark golden falló en ${requiredFailures.length} query(s) obligatoria(s).`);
+    console.error(`Golden benchmark failed on ${requiredFailures.length} required query(s).`);
     process.exit(1);
   }
 
   if (passRate < 0.95) {
-    console.error(`Benchmark golden bajo umbral: ${report.passRate}% < 95%`);
+    console.error(`Golden benchmark below threshold: ${report.passRate}% < 95%`);
     process.exit(1);
   }
 
-  if (failures.some((failure) => /top esperado|título esperado|patrón/.test(failure.reason))) {
-    console.error("Benchmark golden falló en una expectativa explícita de precisión.");
+  if (failures.some((failure) => /expected top|expected title|pattern/.test(failure.reason))) {
+    console.error("Golden benchmark failed on an explicit precision expectation.");
     process.exit(1);
   }
 }

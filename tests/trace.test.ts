@@ -19,8 +19,8 @@ async function traceFile(): Promise<string> {
   return path.join(root, "trace.ndjson");
 }
 
-describe("privacidad de trazas", () => {
-  it("guarda fingerprint y longitud sin persistir la consulta por defecto", async () => {
+describe("trace privacy", () => {
+  it("stores fingerprint and length without persisting the query by default", async () => {
     const file = await traceFile();
     const query = "Consulta interna sobre PROGRAMA_PRIVADO y password=secreto";
     appendTraceEvent(file, {
@@ -28,19 +28,19 @@ describe("privacidad de trazas", () => {
       tool: "ibmi_docs_assist",
       durationMs: 10,
       query,
-      semanticQueries: [query, "otra perspectiva"]
+      semanticQueries: [query, "another perspective"]
     });
 
     const raw = await fs.readFile(file, "utf8");
     const report = buildTraceReport(file, 10);
     expect(raw).not.toContain("PROGRAMA_PRIVADO");
-    expect(raw).not.toContain("secreto");
+    expect(raw).not.toContain("secret");
     expect(report.recent[0].queryFingerprint).toMatch(/^[a-f0-9]{16}$/);
     expect(report.recent[0].queryLength).toBe(query.length);
     expect(report.recent[0].semanticQueryCount).toBe(2);
   });
 
-  it("solo incluye preview con opt-in y redacta secretos", async () => {
+  it("includes preview only with opt-in and redacts secrets", async () => {
     process.env.IBMI_DOCS_TRACE_INCLUDE_QUERY = "1";
     const file = await traceFile();
     appendTraceEvent(file, {
@@ -51,11 +51,11 @@ describe("privacidad de trazas", () => {
     });
 
     const report = buildTraceReport(file, 10);
-    expect(report.recent[0].queryPreview).toContain("token=[REDACTADO]");
+    expect(report.recent[0].queryPreview).toContain("token=[REDACTED]");
     expect(report.recent[0].queryPreview).not.toContain("abc123");
   });
 
-  it("redacta cabeceras, JSON, funciones de contraseña y claves privadas en preview", async () => {
+  it("redacts headers, JSON, password functions, and private keys in preview", async () => {
     process.env.IBMI_DOCS_TRACE_INCLUDE_QUERY = "1";
     const file = await traceFile();
     const query = [
@@ -74,11 +74,11 @@ describe("privacidad de trazas", () => {
     });
 
     const preview = buildTraceReport(file, 10).recent[0].queryPreview ?? "";
-    expect(preview).toContain("[REDACTADO]");
+    expect(preview).toContain("[REDACTED]");
     expect(preview).not.toMatch(/bearer-secreto|json-secreto|otro-secreto|sql-secreto|contenido-privado/i);
   });
 
-  it("limita la retención de archivos rotados", async () => {
+  it("limits retention of rotated files", async () => {
     process.env.IBMI_DOCS_TRACE_MAX_BYTES = "120";
     process.env.IBMI_DOCS_TRACE_MAX_ROTATED_FILES = "2";
     const file = await traceFile();

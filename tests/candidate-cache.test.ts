@@ -53,8 +53,8 @@ function readPrivateCandidates(repo: CorpusRepository): Array<{ title: string }>
   return (repo as unknown as { getNeuralCandidates: () => Array<{ title: string }> }).getNeuralCandidates();
 }
 
-describe("invalidación de candidateCache", () => {
-  it("detecta un SQLite reemplazado aunque conserve tamaño y mtime", async () => {
+describe("candidateCache invalidation", () => {
+  it("detects a replaced SQLite even when size and mtime are preserved", async () => {
     const root = await tempDir();
     const database = path.join(root, "ibmi-docs.sqlite");
     const replacement = path.join(root, "ibmi-docs.sqlite.new");

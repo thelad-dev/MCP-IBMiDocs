@@ -1,4 +1,4 @@
-"""Entrena una cabeza neuronal query->passage sobre embeddings E5 IBM i."""
+"""Train a neural query->passage head on IBM i E5 embeddings."""
 
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ PASSAGE_PREFIX = "passage: "
 
 @dataclass(frozen=True)
 class QaCase:
-    """Par semántico apto para entrenamiento o evaluación."""
+    """Semantic pair suitable for training or evaluation."""
 
     case_id: str
     question: str
@@ -41,7 +41,7 @@ class QaCase:
 
 @dataclass(frozen=True)
 class GroundedCase:
-    """Pregunta enlazada neuronalmente con un documento real del corpus."""
+    """Question linked neurally to a real corpus document."""
 
     case: QaCase
     document_index: int
@@ -49,15 +49,15 @@ class GroundedCase:
 
 
 class NeuralQueryHead(nn.Module):
-    """MLP residual que transforma intención de consulta en espacio documental."""
+    """Residual MLP that maps query intent into document space."""
 
     def __init__(self, dimensions: int, hidden_dimensions: int) -> None:
         super().__init__()
         self.fc1 = nn.Linear(dimensions, hidden_dimensions)
         self.fc2 = nn.Linear(hidden_dimensions, dimensions)
         self.alpha_logit = nn.Parameter(torch.tensor(-1.0))
-        # La segunda capa parte en cero: el primer paso es identidad y el
-        # entrenamiento solo conserva desplazamientos útiles para el holdout.
+        # The second layer starts at zero: the first step is identity and
+        # training only keeps shifts useful for the holdout.
         nn.init.xavier_uniform_(self.fc1.weight, gain=0.5)
         nn.init.zeros_(self.fc1.bias)
         nn.init.zeros_(self.fc2.weight)
@@ -71,7 +71,7 @@ class NeuralQueryHead(nn.Module):
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Entrena la cabeza neuronal de consultas IBM i sin reglas ni clases manuales."
+        description="Train the IBM i query neural head without manual rules or classes."
     )
     parser.add_argument(
         "--dataset",
@@ -97,13 +97,13 @@ def parse_args() -> argparse.Namespace:
         "--corpus-pack",
         type=Path,
         default=ROOT / "data/pack",
-        help="Data pack cuyos vectores documentales gobiernan el objetivo end-to-end.",
+        help="Data pack whose document vectors govern the end-to-end objective.",
     )
     parser.add_argument(
         "--min-grounding-score",
         type=float,
         default=0.40,
-        help="Similitud neuronal minima entre la respuesta esperada y su documento objetivo.",
+        help="Minimum neural similarity between the expected answer and its target document.",
     )
     parser.add_argument("--output", type=Path, default=ROOT / ".tmp/neural-query-head-v1")
     parser.add_argument("--max-train-cases", type=int, default=8_000)
@@ -126,7 +126,7 @@ def main() -> None:
     holdout = deduplicate_cases(to_usable_cases(raw_holdout), unique_questions=True)
     if len(holdout) <= args.validation_cases:
         raise ValueError(
-            f"El holdout tiene {len(holdout)} casos; se requieren más de {args.validation_cases}."
+            f"Holdout has {len(holdout)} cases; more than {args.validation_cases} are required."
         )
 
     holdout_ids = {case.case_id for case in holdout}
@@ -142,7 +142,7 @@ def main() -> None:
     random.Random(args.seed).shuffle(train)
     train = train[: args.max_train_cases]
     if len(train) < min(5_000, args.max_train_cases):
-        raise ValueError(f"Solo quedaron {len(train)} casos QA de entrenamiento utilizables.")
+        raise ValueError(f"Only {len(train)} usable QA training cases remained.")
 
     feedback = []
     if args.feedback.exists():
@@ -189,11 +189,11 @@ def main() -> None:
     grounded_test = ground_cases(test, test_answers, document_vectors, args.min_grounding_score)
     if len(grounded_train) < min(4_000, len(replay)):
         raise ValueError(
-            f"Solo {len(grounded_train)} casos de entrenamiento quedaron anclados al corpus."
+            f"Only {len(grounded_train)} training cases remained anchored to the corpus."
         )
     if len(grounded_validation) < 200 or len(grounded_test) < 200:
         raise ValueError(
-            "El holdout no conserva suficientes casos anclados para una evaluacion fiable."
+            "Holdout does not retain enough anchored cases for reliable evaluation."
         )
 
     replay_index = {id(case): index for index, case in enumerate(replay)}
@@ -249,9 +249,9 @@ def main() -> None:
             target_batch = target_batch.to(device, non_blocking=True)
             optimizer.zero_grad(set_to_none=True)
             projected = model(query_batch)
-            # Cada pregunta compite contra todos los documentos del data pack.
-            # El objetivo procede de la respuesta ground-truth proyectada por
-            # E5, no de aliases, regex, categorías o términos codificados.
+            # Each question competes against all documents in the data pack.
+            # The objective comes from the ground-truth answer projected by
+            # E5, not from aliases, regex, categories, or hard-coded terms.
             logits = projected @ document_vectors_device.T / 0.035
             loss = functional.cross_entropy(logits, target_batch)
             loss.backward()
@@ -287,7 +287,7 @@ def main() -> None:
                 break
 
     if best_state is None:
-        raise RuntimeError("El entrenamiento no produjo un checkpoint válido.")
+        raise RuntimeError("Training did not produce a valid checkpoint.")
     model.load_state_dict(best_state)
     model.to(device).eval()
 
@@ -333,16 +333,16 @@ def main() -> None:
         "adaptedTestMetrics": adapted_test,
         "trainSourceCounts": dict(Counter(case.source_id for case in replay).most_common()),
         "holdoutPolicy": (
-            "El fixture global completo queda excluido por ID, firma de pregunta y firma QA; "
-            "validación selecciona el checkpoint y test se abre una sola vez al final."
+            "The full global fixture is excluded by ID, question signature, and QA signature; "
+            "validation selects the checkpoint and test is opened once at the end."
         ),
         "runtimePolicy": (
-            "La salida del Transformer E5 atraviesa esta MLP residual como ruta canónica; "
-            "no existen aliases, clases, regex ni decisiones léxicas."
+            "E5 Transformer output passes through this residual MLP as the canonical path; "
+            "there are no aliases, classes, regex, or lexical decisions."
         ),
         "trainingObjective": (
-            "Cada consulta compite contra todos los vectores documentales del data pack; "
-            "la respuesta esperada selecciona el objetivo mediante similitud E5 passage-document."
+            "Each query competes against all document vectors in the data pack; "
+            "the expected answer selects the target via E5 passage-document similarity."
         ),
         "groundingExamples": [
             {
@@ -367,7 +367,7 @@ def encode_cases(
     cases: list[QaCase],
     batch_size: int,
 ) -> tuple[torch.Tensor, torch.Tensor]:
-    """Codifica preguntas y respuestas con prefijos E5 asimétricos."""
+    """Encode questions and answers with asymmetric E5 prefixes."""
 
     queries = model.encode(
         [QUERY_PREFIX + case.question for case in cases],
@@ -387,7 +387,7 @@ def encode_cases(
 
 
 def retrieval_metrics(queries: torch.Tensor, answers: torch.Tensor) -> dict[str, float]:
-    """Evalúa equivalencia conceptual por ranking, no por igualdad textual."""
+    """Evaluate conceptual equivalence by ranking, not textual equality."""
 
     with torch.no_grad():
         scores = queries @ answers.T
@@ -408,7 +408,7 @@ def corpus_retrieval_metrics(
     documents: torch.Tensor,
     target_indices: torch.Tensor,
 ) -> dict[str, float]:
-    """Mide el ranking real contra todos los documentos instalados."""
+    """Measure real ranking against all installed documents."""
 
     with torch.no_grad():
         scores = queries @ documents.T
@@ -427,11 +427,11 @@ def corpus_retrieval_metrics(
 
 
 def load_document_vectors(pack_dir: Path) -> tuple[list[str], list[str], torch.Tensor]:
-    """Carga el índice documental completo usado por el runtime público."""
+    """Load the full document index used by the public runtime."""
 
     database = pack_dir / "ibmi-docs.sqlite"
     if not database.exists():
-        raise FileNotFoundError(f"No existe el data pack {database}.")
+        raise FileNotFoundError(f"Data pack not found: {database}.")
     with sqlite3.connect(database) as connection:
         rows = connection.execute(
             """
@@ -455,7 +455,7 @@ def ground_cases(
     document_vectors: torch.Tensor,
     minimum_score: float,
 ) -> list[GroundedCase]:
-    """Vincula respuestas conceptuales con documentos mediante E5, sin texto exacto."""
+    """Link conceptual answers to documents via E5, without exact text."
 
     grounded: list[GroundedCase] = []
     for start in range(0, len(cases), 512):
@@ -478,7 +478,7 @@ def ground_cases(
 
 
 def save_weights(model: NeuralQueryHead, output: Path) -> None:
-    """Guarda matrices contiguas en el orden consumido por TypeScript."""
+    """Save contiguous matrices in the order consumed by TypeScript."""
 
     model = model.cpu().eval()
     with torch.no_grad(), output.open("wb") as stream:
@@ -495,7 +495,7 @@ def save_weights(model: NeuralQueryHead, output: Path) -> None:
 def read_json_array(source: Path) -> list[dict[str, Any]]:
     value = json.loads(source.read_text(encoding="utf-8"))
     if not isinstance(value, list):
-        raise ValueError(f"{source} no contiene un array JSON.")
+        raise ValueError(f"{source} does not contain a JSON array.")
     return [item for item in value if isinstance(item, dict)]
 
 

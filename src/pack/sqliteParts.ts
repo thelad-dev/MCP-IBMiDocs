@@ -24,9 +24,9 @@ export interface SqlitePartsManifest {
 }
 
 /**
- * Divide SQLite sin alterar el original. Los fragmentos permiten versionar un
- * pack grande en GitHub y npm; cada instalación reconstruye y verifica el
- * archivo antes de abrirlo.
+ * Splits SQLite without altering the original. Parts allow versioning a large
+ * pack on GitHub and npm; each installation rebuilds and verifies the file
+ * before opening it.
  */
 export async function splitSqliteForDistribution(
   sqlitePath: string,
@@ -100,13 +100,13 @@ export async function splitSqliteForDistribution(
   return manifest;
 }
 
-/** Reconstruye SQLite en un temporal, valida hashes y reemplaza el destino. */
+/** Rebuilds SQLite in a temp file, validates hashes, and replaces the destination. */
 export async function assembleSqliteFromParts(packDir: string): Promise<SqlitePartsManifest> {
   const directory = path.resolve(packDir);
   const manifest = JSON.parse(
     await fs.readFile(path.join(directory, SQLITE_PARTS_MANIFEST), "utf8")
   ) as SqlitePartsManifest;
-  if (!manifest.parts.length) throw new Error("El manifest SQLite no declara fragmentos.");
+  if (!manifest.parts.length) throw new Error("SQLite manifest declares no parts.");
   const destination = path.join(directory, manifest.fileName);
   const temporary = `${destination}.assemble-${process.pid}-${Date.now()}`;
   await fs.rm(temporary, { force: true });
@@ -115,12 +115,12 @@ export async function assembleSqliteFromParts(packDir: string): Promise<SqlitePa
       const partPath = path.join(directory, part.name);
       const stat = await fs.stat(partPath);
       if (stat.size !== part.size || await sha256File(partPath) !== part.sha256) {
-        throw new Error(`Fragmento SQLite inválido: ${part.name}`);
+        throw new Error(`Invalid SQLite part: ${part.name}`);
       }
       await appendFile(partPath, temporary);
     }
     if (await sha256File(temporary) !== manifest.sha256) {
-      throw new Error("El SQLite reconstruido no coincide con el SHA-256 publicado.");
+      throw new Error("Reconstructed SQLite does not match the published SHA-256.");
     }
     await fs.rm(destination, { force: true });
     await fs.rename(temporary, destination);

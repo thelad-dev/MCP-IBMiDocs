@@ -1,45 +1,46 @@
-# Uso agéntico de IBM i Docs
+# Agent usage of IBM i Docs
 
-## Contrato principal
+Language: **English** | [Deutsch](de/AGENT_WORKFLOWS.md)
 
-El perfil MCP predeterminado es `agent` y expone una sola tool:
+## Main contract
 
-| Tool | Responsabilidad |
+The default MCP profile is `agent` and exposes a single tool:
+
+| Tool | Responsibility |
 | --- | --- |
-| `ibmi_docs_assist` | Recibir la tarea IBM i completa y devolver únicamente la respuesta técnica final. |
+| `ibmi_docs_assist` | Receive the full IBM i task and return only the final technical answer. |
 
-El agente no necesita conocer la arquitectura de recuperación ni encadenar tools manualmente.
+The agent does not need to know the retrieval architecture or chain tools manually.
 
 ```text
-humano -> agente -> ibmi_docs_assist -> respuesta final
+human -> agent -> ibmi_docs_assist -> final answer
 ```
 
-Internamente el servidor puede ejecutar embeddings, búsquedas multi-perspectiva, reranking,
-lecturas y comprobaciones de relevancia. Ninguno de esos detalles forma parte de la respuesta
-pública normal.
+Internally the server may run embeddings, multi-perspective searches, reranking,
+reads, and relevance checks. None of those details are part of the normal public response.
 
-## Qué enviar
+## What to send
 
-`ibmi_docs_assist` acepta un esquema pequeño:
+`ibmi_docs_assist` accepts a small schema:
 
-- `question`: tarea o pregunta completa.
-- `code`: fuente relacionado, si existe.
-- `language`: lenguaje o tecnología, si se conoce.
-- `version`: release IBM i preferido, si aplica.
+- `question`: full task or question.
+- `code`: related source, if present.
+- `language`: language or technology, if known.
+- `version`: preferred IBM i release, if applicable.
 
-Ejemplo conceptual:
+Conceptual example:
 
 ```json
 {
-  "question": "Cómo compilo un módulo RPGLE?",
+  "question": "How do I compile an RPGLE module?",
   "language": "RPGLE",
   "version": "7.5"
 }
 ```
 
-## Qué recibe el agente
+## What the agent receives
 
-La tool devuelve exactamente un bloque `content` de tipo texto:
+The tool returns exactly one `content` block of type text:
 
 ```json
 {
@@ -52,75 +53,85 @@ La tool devuelve exactamente un bloque `content` de tipo texto:
 }
 ```
 
-No devuelve `structuredContent`. Tampoco expone:
+It does not return `structuredContent`. It also does not expose:
 
-- índices del corpus;
-- scores de embeddings o reranking;
-- IDs de documentos o pasajes;
-- planes de recuperación;
-- consultas derivadas;
-- lecturas internas;
-- cobertura o trazas;
-- instrucciones para llamar otra tool.
+- corpus indexes;
+- embedding or reranking scores;
+- document or passage IDs;
+- retrieval plans;
+- derived queries;
+- internal reads;
+- coverage or traces;
+- instructions to call another tool.
 
-Si no existe soporte documental suficiente, la respuesta lo indica directamente en lugar de
-rellenar el espacio con un tópico tangencial.
+If there is insufficient documentary support, the response states that directly instead of
+filling the space with a tangential topic.
 
-## Ejemplos de tareas
+## Task examples
 
-### Desarrollo RPGLE o SQLRPGLE
+### RPGLE or SQLRPGLE development
 
-Envía la tarea completa, el código existente y el release cuando estén disponibles. El agente puede
-usar la respuesta documental como base para crear o corregir el fuente.
+Send the full task, existing code, and release when available. The agent can
+use the documentary response as a basis to create or fix source.
 
 ### CLLE
 
-Incluye el objetivo y el fragmento CL relevante. Para errores, agrega el ID de mensaje y el contexto
-del joblog o compilación.
+Include the goal and relevant CL fragment. For errors, add the message ID and context
+from the joblog or compile.
 
 ### DDS
 
-Describe si se trata de PF, LF, DSPF o PRTF y qué comportamiento buscas. No es necesario seleccionar
-una categoría del corpus.
+Describe whether it is PF, LF, DSPF, or PRTF and what behavior you want. Selecting a corpus category is not required.
 
-### Administración IBM i
+### IBM i administration
 
-Formula la necesidad operativa en lenguaje natural: trabajos activos, joblogs, locks, objetos,
-miembros, bibliotecas, colas o subsistemas. Los nombres propios de un servidor pueden incluirse como
-contexto; el MCP recupera la documentación general aplicable.
+State the operational need in natural language: active jobs, joblogs, locks, objects,
+members, libraries, queues, or subsystems. A server's proper names may be included as
+context; the MCP retrieves applicable general documentation.
 
-### Versiones
+### Versions
 
-Si pides IBM i 7.6 y la documentación relevante solo está disponible en otro release del corpus, la
-respuesta puede usarla, pero debe indicar expresamente qué versión está citando.
+If you ask for IBM i 7.6 and relevant documentation is only available in another corpus release, the
+response may use it but must explicitly state which version it is citing.
 
-## Perfiles avanzados
+## Advanced profiles
 
-Los perfiles siguientes son opt-in y están destinados a operadores que necesitan inspeccionar el
+The following profiles are opt-in and intended for operators who need to inspect the
 runtime:
 
-- `standard`: aliases de alto nivel;
-- `full`: búsqueda, lectura, secciones, ranking, calidad y trazas;
-- `maintainer`: operación avanzada del proyecto.
+- `standard`: high-level aliases;
+- `full`: search, read, sections, ranking, quality, and traces;
+- `maintainer`: advanced project operation.
+
+### PowerShell
 
 ```powershell
 $env:IBMI_DOCS_TOOL_PROFILE = 'full'
 ibmi-docs-mcp
 ```
 
-Las tools avanzadas pueden devolver datos estructurados porque su objetivo es diagnóstico explícito.
-Eso no cambia el contrato limpio de `ibmi_docs_assist`.
+### Bash
 
-## Sincronización
+```bash
+export IBMI_DOCS_TOOL_PROFILE=full
+ibmi-docs-mcp
+```
 
-`ibmi_docs_sync` es mantenimiento. No aparece en el perfil `agent` y solo se registra cuando el
-operador activa un perfil avanzado junto con `IBMI_DOCS_ALLOW_NETWORK_SYNC=1`.
+Advanced tools may return structured data because their purpose is explicit diagnosis.
+That does not change the clean contract of `ibmi_docs_assist`.
 
-Nunca debe utilizarse como paso previo para responder una consulta documental.
+## Sync
 
-## Trazas locales
+`ibmi_docs_sync` is maintenance. It does not appear in the `agent` profile and registers only when the
+operator enables an advanced profile together with `IBMI_DOCS_ALLOW_NETWORK_SYNC=1`.
 
-La telemetría es opcional, local y desactivada por defecto:
+It must never be used as a prerequisite step to answer a documentary query.
+
+## Local traces
+
+Telemetry is optional, local, and disabled by default:
+
+### PowerShell
 
 ```powershell
 $env:IBMI_DOCS_TRACE = '1'
@@ -128,19 +139,26 @@ $env:IBMI_DOCS_TRACE_FILE = 'D:\MCP-IBMiDocs\data\ibmi-docs-trace.ndjson'
 ibmi-docs trace-report --limit 30
 ```
 
-Un mantenedor puede usarla para reproducir consultas difíciles sin contaminar el contexto del
-agente usuario.
+### Bash
 
-## Skill opcional
+```bash
+export IBMI_DOCS_TRACE=1
+export IBMI_DOCS_TRACE_FILE="$HOME/MCP-IBMiDocs/data/ibmi-docs-trace.ndjson"
+ibmi-docs trace-report --limit 30
+```
 
-El skill `skills/ibmi-docs/SKILL.md` ayuda a clientes compatibles a decidir cuándo invocar el MCP,
-pero no es requisito de runtime. La autonomía y el contrato de salida viven dentro del servidor.
+A maintainer can use it to reproduce difficult queries without polluting the end-user agent context.
+
+## Optional Skill
+
+The Skill `skills/ibmi-docs/SKILL.md` helps compatible clients decide when to invoke the MCP,
+but it is not a runtime requirement. Autonomy and the output contract live inside the server.
 
 ## Checklist
 
-- ¿Se llamó únicamente `ibmi_docs_assist` en el perfil normal?
-- ¿La petición contiene la tarea completa y el código disponible?
-- ¿La respuesta contiene un solo bloque de texto?
-- ¿No aparecen JSON interno, scores, IDs ni planes?
-- ¿Una falta de soporte se comunica claramente en vez de devolver otro tópico?
-- ¿Cuando se usa otro release, la respuesta indica la versión?
+- Was only `ibmi_docs_assist` called in the normal profile?
+- Does the request contain the full task and available code?
+- Does the response contain a single text block?
+- Do internal JSON, scores, IDs, or plans appear?
+- Is lack of support communicated clearly instead of returning another topic?
+- When another release is used, does the response indicate the version?

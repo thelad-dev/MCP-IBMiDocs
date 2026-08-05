@@ -1,110 +1,120 @@
-# Recetas de uso
+# Usage recipes
 
-Estas recetas usan el contrato que ve un agente normal: una sola tool, `ibmi_docs_assist`, y una
-sola respuesta final. No es necesario elegir categorías, buscar IDs ni encadenar lecturas.
+Language: **English** | [Deutsch](de/RECIPES.md)
 
-## 1. Diagnosticar un mensaje RNF
+These recipes use the contract a normal agent sees: a single tool, `ibmi_docs_assist`, and a
+single final answer. You do not need to choose categories, search IDs, or chain reads.
+
+## 1. Diagnose an RNF message
 
 ```json
 {
-  "question": "Diagnostica RNF5393 durante la compilación de este fuente RPGLE y dime qué revisar.",
+  "question": "Diagnose RNF5393 during compilation of this RPGLE source and tell me what to review.",
   "language": "RPGLE",
-  "code": "...fuente relacionado..."
+  "code": "...related source..."
 }
 ```
 
-El MCP recupera internamente la documentación que considere pertinente. Si no encuentra soporte
-suficiente para ese mensaje, lo indica directamente en vez de sustituirlo por otro RNF.
+The MCP internally retrieves documentation it considers relevant. If it does not find sufficient
+support for that message, it states that directly instead of substituting another RNF.
 
-## 2. Compilar RPGLE o SQLRPGLE
+## 2. Compile RPGLE or SQLRPGLE
 
 ```json
 {
-  "question": "¿Cómo compilo este fuente SQLRPGLE con SQL embebido y /COPY?",
+  "question": "How do I compile this SQLRPGLE source with embedded SQL and /COPY?",
   "language": "SQLRPGLE",
   "version": "7.5",
-  "code": "...fuente relacionado..."
+  "code": "...related source..."
 }
 ```
 
-No tienes que llamar primero a search, read o sections. `ibmi_docs_assist` realiza la recuperación y
-devuelve la orientación técnica final.
+You do not need to call search, read, or sections first. `ibmi_docs_assist` performs retrieval and
+returns the final technical guidance.
 
-## 3. Consultar RPG moderno
+## 3. Query modern RPG
 
 ```json
 {
-  "question": "Explica cómo enviar un mensaje al joblog con SND-MSG, %MSG y %TARGET.",
+  "question": "Explain how to send a message to the joblog with SND-MSG, %MSG, and %TARGET.",
   "language": "RPGLE",
   "version": "7.6"
 }
 ```
 
-La respuesta pública no incluye scores, IDs de chunks, consultas derivadas ni el recorrido interno
-por el corpus.
+The public response does not include scores, chunk IDs, derived queries, or the internal corpus path.
 
-## 4. Crear DDS
+## 4. Create DDS
 
 ```json
 {
-  "question": "Diseña un PF DDS con una clave compuesta y explica las keywords relevantes.",
+  "question": "Design a DDS PF with a composite key and explain the relevant keywords.",
   "language": "DDS",
   "version": "7.4"
 }
 ```
 
-Incluye restricciones o decisiones funcionales en `question`; el MCP no puede inferir reglas de
-negocio que no estén presentes en la petición.
+Include constraints or functional decisions in `question`; the MCP cannot infer business rules
+that are not present in the request.
 
-## 5. Administración IBM i
+## 5. IBM i administration
 
 ```json
 {
-  "question": "¿Cómo reviso los trabajos activos y luego inspecciono el joblog de uno de ellos?",
+  "question": "How do I review active jobs and then inspect the joblog of one of them?",
   "version": "7.5"
 }
 ```
 
-Los nombres de objetos, programas, bibliotecas o tablas propios del servidor pueden enviarse como
-contexto. El motor recupera documentación general aplicable sin exigir que esos nombres existan en
-el corpus.
+Server-specific object, program, library, or table names may be sent as
+context. The engine retrieves applicable general documentation without requiring those names to exist in
+the corpus.
 
-## 6. Datos y Db2 for i
+## 6. Data and Db2 for i
 
 ```json
 {
-  "question": "¿Qué tipo de dato de Db2 for i debo usar para almacenar una hora sin fecha y cómo se representa?",
+  "question": "What Db2 for i data type should I use to store a time without date and how is it represented?",
   "version": "7.5"
 }
 ```
 
-Si la documentación relacionada solo está disponible en otro release del data pack, la respuesta
-puede usarla, pero debe identificar el release realmente consultado.
+If related documentation is only available in another Data Pack release, the response
+may use it but must identify the release actually consulted.
 
-## Uso equivalente desde CLI
+## Equivalent CLI usage
 
-```powershell
+```bash
 ibmi-docs assist "What is the command used to invoke RLU?"
-ibmi-docs assist "¿Cómo compilo un módulo RPGLE?" --language RPGLE --ibmi-version 7.5
+ibmi-docs assist "How do I compile an RPGLE module?" --language RPGLE --ibmi-version 7.5
 ```
 
-La CLI imprime solo la respuesta final. El diagnóstico interno se muestra únicamente cuando un
-mantenedor lo solicita explícitamente:
+The CLI prints only the final answer. Internal diagnostics appear only when a
+maintainer explicitly requests them:
 
-```powershell
-ibmi-docs assist "¿Cómo compilo un módulo RPGLE?" --language RPGLE --debug-json
+```bash
+ibmi-docs assist "How do I compile an RPGLE module?" --language RPGLE --debug-json
 ```
 
-## Depuración para mantenedores
+## Debugging for maintainers
 
-Las tools de búsqueda, lectura, ranking, calidad y trazas se reservan a perfiles avanzados. No deben
-activarse para el uso diario de agentes:
+Search, read, ranking, quality, and trace tools are reserved for advanced profiles. They should not
+be enabled for daily agent use:
+
+### PowerShell
 
 ```powershell
 $env:IBMI_DOCS_TOOL_PROFILE = 'full'
 ibmi-docs-mcp
 ```
 
-Para medir el mismo contrato que recibe un usuario final, usa las pruebas MCP por `stdio` y el gate
-del banco de preguntas. No uses resultados internos de `CorpusRepository` como sustituto de una
-llamada MCP real.
+### Bash
+
+```bash
+export IBMI_DOCS_TOOL_PROFILE=full
+ibmi-docs-mcp
+```
+
+To measure the same contract an end user receives, use MCP tests over `stdio` and the
+question-bank gate. Do not use internal `CorpusRepository` results as a substitute for a
+real MCP call.

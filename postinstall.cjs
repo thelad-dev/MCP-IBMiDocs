@@ -9,6 +9,7 @@ const path = require("node:path");
 const { Transform } = require("node:stream");
 const { pipeline } = require("node:stream/promises");
 const tar = require("tar");
+const { resolveLocale, setLocale, t } = require("./locales/i18n.cjs");
 
 const MODEL_ID = "ibmi-docs/multilingual-e5-base-ibmi-v1";
 const MODEL_DIRECTORY = "ibmi-e5-base-finetuned-v1";
@@ -39,6 +40,7 @@ const INSTALL_LOCK_STALE_MS = 5 * 60_000;
 const INSTALL_LOCK_HEARTBEAT_MS = 15_000;
 
 async function main() {
+  setLocale(resolveLocale());
   const installLock = await acquireInstallLock();
   try {
     const skipModels = process.env.IBMI_DOCS_SKIP_MODEL_INSTALL === "1";
@@ -54,18 +56,18 @@ async function main() {
           sources.runtimeManifest.checks.normalizedTreeSha256
         );
       } else {
-        console.log(`[ibmi-docs] Data pack ${sources.runtimeManifest.corpusVersion} ya instalado e íntegro; no se vuelve a descargar.`);
+        console.log(t("postinstall.pack_already_installed", { version: sources.runtimeManifest.corpusVersion }));
       }
       if (skipModels) {
-        console.log("[ibmi-docs] IBMI_DOCS_SKIP_MODEL_INSTALL=1; se omite instalación de modelos neuronales.");
+        console.log(`[ibmi-docs] ${t("postinstall.skip_models")}`);
         return;
       }
 
       await fs.mkdir(CACHE_DIR, { recursive: true });
       const explicitModel = process.env.IBMI_DOCS_EMBEDDING_MODEL?.trim();
       const localModelDir = explicitModel ? path.resolve(explicitModel) : path.join(CACHE_DIR, MODEL_DIRECTORY);
-      console.log(`[ibmi-docs] Preparando modelo semántico afinado ${MODEL_ID}`);
-      console.log(`[ibmi-docs] Cache del modelo: ${CACHE_DIR}`);
+      console.log(`[ibmi-docs] ${t("postinstall.preparing_embedding", { modelId: MODEL_ID })}`);
+      console.log(`[ibmi-docs] ${t("postinstall.model_cache", { cacheDir: CACHE_DIR })}`);
 
       if (!explicitModel) {
         await installModelAtomically(
@@ -78,7 +80,7 @@ async function main() {
       const modelFile = path.join(localModelDir, "onnx", "model_quantized.onnx");
       const modelSha256 = await sha256File(modelFile);
       if (!explicitModel && modelSha256 !== MODEL_SHA256) {
-        throw new Error(`Hash inválido para el modelo IBM i afinado: ${modelSha256}.`);
+        throw new Error(t("postinstall.invalid_embedding_hash", { hash: modelSha256 }));
       }
 
       const {
@@ -96,7 +98,10 @@ async function main() {
       const list = output.tolist();
       const vector = Array.isArray(list[0]) ? list[0] : list;
       if (!Array.isArray(vector) || vector.length < 128) {
-        throw new Error(`El modelo ${MODEL_ID} devolvió ${Array.isArray(vector) ? vector.length : "n/a"} dimensiones; se esperaba un embedding válido.`);
+        throw new Error(t("postinstall.embedding_dimensions", {
+          modelId: MODEL_ID,
+          dimensions: Array.isArray(vector) ? vector.length : "n/a"
+        }));
       }
 
       await fs.writeFile(MARKER_FILE, JSON.stringify({
@@ -111,11 +116,11 @@ async function main() {
         queryPrefix: prefixes.queryPrefix,
         passagePrefix: prefixes.passagePrefix
       }, null, 2), "utf8");
-      console.log("[ibmi-docs] Transformer IBM i afinado listo para uso local-only en runtime.");
+      console.log(`[ibmi-docs] ${t("postinstall.embedding_ready")}`);
 
-      // El reranker afinado viaja fragmentado dentro del asset de modelos. Se
-      // reconstruye localmente y no vuelve a usar red durante las consultas.
-      console.log(`[ibmi-docs] Preparando reranker neuronal local ${RERANKER_MODEL_ID} (${RERANKER_DTYPE})`);
+      // Fine-tuned reranker ships fragmented inside the model asset. It is
+      // rebuilt locally and does not use the network again during queries.
+      console.log(`[ibmi-docs] ${t("postinstall.preparing_reranker", { modelId: RERANKER_MODEL_ID, dtype: RERANKER_DTYPE })}`);
       const explicitReranker = process.env.IBMI_DOCS_RERANKER_MODEL?.trim();
       const localRerankerDir = explicitReranker ? path.resolve(explicitReranker) : path.join(CACHE_DIR, RERANKER_DIRECTORY);
       if (!explicitReranker) {
@@ -129,7 +134,7 @@ async function main() {
       const rerankerFile = path.join(localRerankerDir, "onnx", "model_quantized.onnx");
       const rerankerSha256 = await sha256File(rerankerFile);
       if (!explicitReranker && rerankerSha256 !== RERANKER_SHA256) {
-        throw new Error(`Hash inválido para el reranker IBM i afinado: ${rerankerSha256}.`);
+        throw new Error(t("postinstall.invalid_reranker_hash", { hash: rerankerSha256 }));
       }
       env.allowRemoteModels = false;
       const tokenizer = await AutoTokenizer.from_pretrained(localRerankerDir, { local_files_only: true });
@@ -150,7 +155,7 @@ async function main() {
       const rerankerLogits = rerankerOutput.logits.tolist();
       const rerankerLogit = Array.isArray(rerankerLogits[0]) ? rerankerLogits[0][0] : rerankerLogits[0];
       if (!Number.isFinite(Number(rerankerLogit))) {
-        throw new Error(`El reranker ${RERANKER_MODEL_ID} no devolvió un logit válido.`);
+        throw new Error(t("postinstall.invalid_reranker_logit", { modelId: RERANKER_MODEL_ID }));
       }
       await fs.writeFile(RERANKER_MARKER_FILE, JSON.stringify({
         modelId: RERANKER_MODEL_ID,
@@ -161,17 +166,17 @@ async function main() {
         installedAt: new Date().toISOString(),
         runtimePolicy: "download-at-install-update; runtime-local-only"
       }, null, 2), "utf8");
-      console.log("[ibmi-docs] Reranker neuronal listo para uso local-only en runtime.");
+      console.log(`[ibmi-docs] ${t("postinstall.reranker_ready")}`);
 
-      // La cabeza query->corpus se instala como componente obligatorio desde el
-      // mismo asset firmado, sin ruta alternativa por coincidencias textuales.
+      // The query->corpus head installs as a required component from the same
+      // signed asset, with no alternate path via textual matches.
       const queryHeadSourceDir = path.join(sources.modelsDir, QUERY_HEAD_DIRECTORY);
       const localQueryHeadDir = path.join(CACHE_DIR, QUERY_HEAD_DIRECTORY);
       const queryHeadManifest = JSON.parse(
         await fs.readFile(path.join(queryHeadSourceDir, "model-manifest.json"), "utf8")
       );
       if (queryHeadManifest.weightsSha256 !== QUERY_HEAD_SHA256) {
-        throw new Error("El manifest de la cabeza neuronal no coincide con el release esperado.");
+        throw new Error(t("postinstall.query_head_manifest_mismatch"));
       }
       await installQueryHeadAtomically(queryHeadSourceDir, localQueryHeadDir, QUERY_HEAD_SHA256);
       const queryHeadSha256 = await sha256File(path.join(localQueryHeadDir, "neural-query-head.f32"));
@@ -182,7 +187,7 @@ async function main() {
         installedAt: new Date().toISOString(),
         runtimePolicy: "required-neural-query-to-corpus-only"
       }, null, 2), "utf8");
-      console.log("[ibmi-docs] Cabeza neuronal query->corpus instalada y verificada.");
+      console.log(`[ibmi-docs] ${t("postinstall.query_head_ready")}`);
     } finally {
       for (const temporary of sources.cleanupDirs) {
         await fs.rm(temporary, { recursive: true, force: true });
@@ -247,14 +252,14 @@ async function resolveInstallationSources(includeModels) {
 async function readRuntimeAssetsManifest() {
   const manifest = JSON.parse(await fs.readFile(RUNTIME_ASSETS_FILE, "utf8"));
   if (manifest.schemaVersion !== 1 || !manifest.assets?.pack || !manifest.assets?.models) {
-    throw new Error("runtime-assets.json no cumple el esquema de distribución esperado.");
+    throw new Error(t("postinstall.runtime_manifest_schema"));
   }
   if (!manifest.corpusVersion || !manifest.checks?.sqliteSha256 || !manifest.checks?.normalizedTreeSha256) {
-    throw new Error("runtime-assets.json no declara versión ni hashes completos del data pack.");
+    throw new Error(t("postinstall.runtime_manifest_incomplete"));
   }
   for (const [name, asset] of Object.entries(manifest.assets)) {
     if (!asset.fileName || !asset.url || !asset.sha256 || !asset.root || !Number.isFinite(asset.bytes)) {
-      throw new Error(`Asset runtime incompleto: ${name}.`);
+      throw new Error(t("postinstall.runtime_asset_incomplete", { name }));
     }
   }
   return manifest;
@@ -274,7 +279,7 @@ async function downloadAndExtractAsset(asset) {
   if (!cacheValid) {
     const temporaryDownload = `${cachedFile}.download-${process.pid}-${Date.now()}`;
     const sourceUrl = resolveAssetUrl(asset);
-    console.log(`[ibmi-docs] Descargando activo de instalación: ${sourceUrl}`);
+    console.log(`[ibmi-docs] ${t("postinstall.downloading_asset", { url: sourceUrl })}`);
     let installed = false;
     let lastError;
     try {
@@ -285,19 +290,23 @@ async function downloadAndExtractAsset(asset) {
           const stat = await fs.stat(temporaryDownload);
           const hash = await sha256File(temporaryDownload);
           if (stat.size !== asset.bytes || hash !== asset.sha256) {
-            throw new Error(`Integridad inválida para ${asset.fileName}: bytes=${stat.size}, sha256=${hash}.`);
+            throw new Error(t("postinstall.invalid_integrity", {
+              fileName: asset.fileName,
+              bytes: stat.size,
+              sha256: hash
+            }));
           }
           installed = true;
           break;
         } catch (error) {
           lastError = error;
           if (attempt < 3) {
-            console.warn(`[ibmi-docs] Reintento ${attempt + 1}/3 para ${asset.fileName}.`);
+            console.warn(`[ibmi-docs] ${t("postinstall.retry_download", { attempt: attempt + 1, fileName: asset.fileName })}`);
             await delay(1_000 * attempt);
           }
         }
       }
-      if (!installed) throw lastError || new Error(`No se pudo descargar ${asset.fileName}.`);
+      if (!installed) throw lastError || new Error(t("postinstall.download_failed", { fileName: asset.fileName }));
       await fs.rm(cachedFile, { force: true });
       await fs.rename(temporaryDownload, cachedFile);
     } catch (error) {
@@ -305,7 +314,7 @@ async function downloadAndExtractAsset(asset) {
       throw error;
     }
   } else {
-    console.log(`[ibmi-docs] Activo de instalación reutilizado desde caché: ${asset.fileName}`);
+    console.log(`[ibmi-docs] ${t("postinstall.cached_asset", { fileName: asset.fileName })}`);
   }
 
   const temporaryDir = await fs.mkdtemp(path.join(os.tmpdir(), "ibmi-docs-asset-"));
@@ -316,17 +325,17 @@ async function downloadAndExtractAsset(asset) {
       preservePaths: false,
       strict: true,
       filter: (entryPath, entry) => {
-        if (!isSafeArchivePath(entryPath)) throw new Error(`Ruta insegura en asset: ${entryPath}.`);
+        if (!isSafeArchivePath(entryPath)) throw new Error(t("postinstall.unsafe_archive_path", { path: entryPath }));
         const entryType = String(entry.type || "");
         if (entryType === "SymbolicLink" || entryType === "Link") {
-          throw new Error(`Enlace no permitido en asset: ${entryPath}.`);
+          throw new Error(t("postinstall.forbidden_link", { path: entryPath }));
         }
         return true;
       }
     });
     const rootDir = path.resolve(temporaryDir, asset.root);
     if (!rootDir.startsWith(`${path.resolve(temporaryDir)}${path.sep}`)) {
-      throw new Error(`Raíz insegura declarada por el asset: ${asset.root}.`);
+      throw new Error(t("postinstall.unsafe_asset_root", { root: asset.root }));
     }
     await fs.access(rootDir);
     await assertNoSymbolicLinks(rootDir);
@@ -340,7 +349,7 @@ async function downloadAndExtractAsset(asset) {
 async function downloadHttpAsset(sourceUrl, destination, expectedBytes, redirectsRemaining = 8) {
   const parsed = new URL(sourceUrl);
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    throw new Error(`Protocolo de asset no permitido: ${parsed.protocol}`);
+    throw new Error(t("postinstall.forbidden_protocol", { protocol: parsed.protocol }));
   }
   const client = parsed.protocol === "https:" ? https : http;
   await new Promise((resolve, reject) => {
@@ -354,7 +363,7 @@ async function downloadHttpAsset(sourceUrl, destination, expectedBytes, redirect
       if (status >= 300 && status < 400 && response.headers.location) {
         response.resume();
         if (redirectsRemaining <= 0) {
-          reject(new Error(`Demasiadas redirecciones al descargar ${sourceUrl}.`));
+          reject(new Error(t("postinstall.too_many_redirects", { url: sourceUrl })));
           return;
         }
         const redirected = new URL(response.headers.location, parsed).toString();
@@ -363,13 +372,13 @@ async function downloadHttpAsset(sourceUrl, destination, expectedBytes, redirect
       }
       if (status !== 200) {
         response.resume();
-        reject(new Error(`HTTP ${status} al descargar ${sourceUrl}.`));
+        reject(new Error(t("postinstall.http_download_failed", { status, url: sourceUrl })));
         return;
       }
       const declaredBytes = Number(response.headers["content-length"] || 0);
       if (declaredBytes > expectedBytes) {
         response.resume();
-        reject(new Error(`El asset declara ${declaredBytes} bytes; máximo esperado ${expectedBytes}.`));
+        reject(new Error(t("postinstall.asset_declared_too_large", { declared: declaredBytes, expected: expectedBytes })));
         return;
       }
       let downloaded = 0;
@@ -378,12 +387,16 @@ async function downloadHttpAsset(sourceUrl, destination, expectedBytes, redirect
         transform(chunk, _encoding, callback) {
           downloaded += chunk.length;
           if (downloaded > expectedBytes) {
-            callback(new Error(`El asset excede el tamaño publicado de ${expectedBytes} bytes.`));
+            callback(new Error(t("postinstall.asset_exceeds_size", { expected: expectedBytes })));
             return;
           }
           const progress = Math.floor((downloaded / expectedBytes) * 100);
           if (progress >= nextProgress) {
-            console.log(`[ibmi-docs] Descarga ${Math.min(progress, 100)}% (${downloaded}/${expectedBytes} bytes).`);
+            console.log(`[ibmi-docs] ${t("postinstall.download_progress", {
+              progress: Math.min(progress, 100),
+              downloaded,
+              expected: expectedBytes
+            })}`);
             nextProgress += 10;
           }
           callback(null, chunk);
@@ -391,7 +404,7 @@ async function downloadHttpAsset(sourceUrl, destination, expectedBytes, redirect
       });
       pipeline(response, byteGuard, createWriteStream(destination)).then(resolve, reject);
     });
-    request.setTimeout(120_000, () => request.destroy(new Error(`Timeout al descargar ${sourceUrl}.`)));
+    request.setTimeout(120_000, () => request.destroy(new Error(t("postinstall.download_timeout", { url: sourceUrl }))));
     request.on("error", reject);
   });
 }
@@ -452,12 +465,15 @@ async function installDownloadedPackAtomically(
     }
     throw error;
   }
-  // El nuevo destino ya quedó confirmado. Un fallo al borrar el backup no
-  // invalida la instalación ni debe provocar un rollback ambiguo.
+  // The new destination is already confirmed. Failure to delete the backup does
+  // not invalidate installation or cause an ambiguous rollback.
   await fs.rm(backup, { recursive: true, force: true }).catch((error) => {
-    console.warn(`[ibmi-docs] No se pudo limpiar el backup ${backup}: ${error instanceof Error ? error.message : String(error)}`);
+    console.warn(`[ibmi-docs] ${t("postinstall.backup_cleanup_failed", {
+      backup,
+      message: error instanceof Error ? error.message : String(error)
+    })}`);
   });
-  console.log(`[ibmi-docs] Data pack ${expectedCorpusVersion} instalado en ${USER_PACK_DIR}.`);
+  console.log(`[ibmi-docs] ${t("postinstall.pack_installed", { version: expectedCorpusVersion, dir: USER_PACK_DIR })}`);
 }
 
 async function installedPackMatches(runtimeManifest) {
@@ -482,21 +498,21 @@ async function validatePackIntegrity(
 ) {
   const manifest = JSON.parse(await fs.readFile(path.join(packDir, "manifest.json"), "utf8"));
   if (manifest.corpusVersion !== expectedCorpusVersion) {
-    throw new Error(`Versión inesperada del data pack: ${manifest.corpusVersion}.`);
+    throw new Error(t("postinstall.unexpected_pack_version", { version: manifest.corpusVersion }));
   }
   const sqliteSha256 = await sha256File(path.join(packDir, "ibmi-docs.sqlite"));
   if (sqliteSha256 !== expectedSqliteSha256) {
-    throw new Error("El SQLite del data pack no coincide con el SHA-256 publicado.");
+    throw new Error(t("postinstall.sqlite_sha_mismatch"));
   }
   const normalizedTreeSha256 = await sha256NormalizedTree(packDir, manifest.documents);
   if (normalizedTreeSha256 !== expectedNormalizedTreeSha256) {
-    throw new Error("Los textos normalizados del data pack no coinciden con el hash agregado publicado.");
+    throw new Error(t("postinstall.normalized_tree_mismatch"));
   }
 }
 
 async function sha256NormalizedTree(packDir, documents) {
   if (!Array.isArray(documents) || documents.length === 0) {
-    throw new Error("El manifest del data pack no contiene documentos normalizados.");
+    throw new Error(t("postinstall.manifest_no_documents"));
   }
   const aggregate = crypto.createHash("sha256");
   const seen = new Set();
@@ -509,22 +525,22 @@ async function sha256NormalizedTree(packDir, documents) {
   for (const document of sorted) {
     const relative = String(document.normalizedTextPath || "").replace(/\\/g, "/");
     if (!relative || seen.has(relative)) {
-      throw new Error(`Ruta normalizada ausente o duplicada: ${relative || "(vacía)"}.`);
+      throw new Error(t("postinstall.normalized_path_invalid", { path: relative || "(empty)" }));
     }
     seen.add(relative);
     const candidate = path.resolve(root, relative);
     const lexicalRelative = path.relative(root, candidate);
     if (lexicalRelative.startsWith("..") || path.isAbsolute(lexicalRelative)) {
-      throw new Error(`Ruta normalizada fuera del pack: ${relative}.`);
+      throw new Error(t("postinstall.normalized_path_outside", { path: relative }));
     }
     const stat = await fs.lstat(candidate);
     if (!stat.isFile() || stat.isSymbolicLink()) {
-      throw new Error(`Ruta normalizada no regular: ${relative}.`);
+      throw new Error(t("postinstall.normalized_path_not_regular", { path: relative }));
     }
     const physicalCandidate = await fs.realpath(candidate);
     const physicalRelative = path.relative(physicalRoot, physicalCandidate);
     if (physicalRelative.startsWith("..") || path.isAbsolute(physicalRelative)) {
-      throw new Error(`Ruta normalizada resuelve fuera del pack: ${relative}.`);
+      throw new Error(t("postinstall.normalized_resolves_outside", { path: relative }));
     }
     aggregate.update(relative).update("\0").update(await sha256File(physicalCandidate)).update("\n");
   }
@@ -535,7 +551,7 @@ async function assertNoSymbolicLinks(root) {
   const entries = await fs.readdir(root, { withFileTypes: true });
   for (const entry of entries) {
     const entryPath = path.join(root, entry.name);
-    if (entry.isSymbolicLink()) throw new Error(`El asset contiene un enlace simbólico no permitido: ${entryPath}.`);
+    if (entry.isSymbolicLink()) throw new Error(t("postinstall.asset_symlink", { path: entryPath }));
     if (entry.isDirectory()) await assertNoSymbolicLinks(entryPath);
   }
 }
@@ -585,8 +601,8 @@ async function acquireInstallLock(lockFile = INSTALL_LOCK_FILE, options = {}) {
         const firstStat = await fs.stat(lockFile);
         const firstOwner = JSON.parse(await fs.readFile(lockFile, "utf8")).owner;
         if (Date.now() - firstStat.mtimeMs > staleMs) {
-          // Confirmar que el heartbeat no avanzó antes de retirar un lock que
-          // parecía abandonado. El rename hace visible un único ganador.
+          // Confirm the heartbeat did not advance before removing a lock that
+          // looked abandoned. Rename makes a single winner visible.
           await delay(Math.min(50, Math.max(5, Math.floor(heartbeatMs / 4))));
           const secondStat = await fs.stat(lockFile);
           const secondOwner = JSON.parse(await fs.readFile(lockFile, "utf8")).owner;
@@ -609,12 +625,14 @@ async function acquireInstallLock(lockFile = INSTALL_LOCK_FILE, options = {}) {
       } catch (lockError) {
         if (lockError?.code === "ENOENT") continue;
         if (Date.now() >= deadline) {
-          throw new Error(`No se pudo recuperar el lock de instalación: ${lockError instanceof Error ? lockError.message : String(lockError)}`);
+          throw new Error(t("postinstall.lock_recovery_failed", {
+            message: lockError instanceof Error ? lockError.message : String(lockError)
+          }));
         }
         await delay(Math.min(1_000, Math.max(10, Math.floor(waitMs / 10))));
         continue;
       }
-      if (Date.now() >= deadline) throw new Error(`Otra instalación de IBM i Docs mantiene el lock durante más de ${Math.ceil(waitMs / 1000)} segundos.`);
+      if (Date.now() >= deadline) throw new Error(t("postinstall.lock_held", { seconds: Math.ceil(waitMs / 1000) }));
       await delay(Math.min(1_000, Math.max(10, Math.floor(waitMs / 10))));
     }
   }
@@ -635,11 +653,11 @@ async function releaseInstallLock(lock) {
         return;
       }
     } catch {
-      // El archivo ya fue movido por este propietario; se limpia abajo.
+      // File was already moved by this owner; clean up below.
     }
     await fs.rm(releasedFile, { force: true });
   } catch {
-    // Un lock ausente o reemplazado no debe eliminar el lock de otro proceso.
+    // A missing or replaced lock must not delete another process's lock.
   }
 }
 
@@ -660,7 +678,10 @@ async function replaceDirectoryWithRollback(source, destination) {
     throw error;
   }
   await fs.rm(backup, { recursive: true, force: true }).catch((error) => {
-    console.warn(`[ibmi-docs] No se pudo limpiar el backup ${backup}: ${error instanceof Error ? error.message : String(error)}`);
+    console.warn(`[ibmi-docs] ${t("postinstall.backup_cleanup_failed", {
+      backup,
+      message: error instanceof Error ? error.message : String(error)
+    })}`);
   });
 }
 
@@ -679,21 +700,21 @@ async function assembleBundledSqliteAtomically(packDir) {
   try {
     manifest = JSON.parse(await fs.readFile(partsManifest, "utf8"));
   } catch {
-    // Los assets de release ya distribuyen el SQLite completo.
+    // Release assets already ship complete SQLite.
     await fs.access(path.join(packDir, "ibmi-docs.sqlite"));
     return;
   }
   if (!Array.isArray(manifest.parts) || !manifest.parts.length) {
-    throw new Error("El data pack local no declara fragmentos SQLite.");
+    throw new Error(t("postinstall.pack_no_sqlite_parts"));
   }
   const destination = path.join(packDir, manifest.fileName || "ibmi-docs.sqlite");
   try {
     if (await sha256File(destination) === manifest.sha256) {
-      console.log("[ibmi-docs] Data pack SQLite ya estaba reconstruido y verificado.");
+      console.log(`[ibmi-docs] ${t("postinstall.sqlite_already_verified")}`);
       return;
     }
   } catch {
-    // El archivo no existe o está incompleto; se reconstruye a continuación.
+    // File does not exist or is incomplete; rebuild next.
   }
   const temporary = `${destination}.assemble-${process.pid}-${Date.now()}`;
   await fs.rm(temporary, { force: true });
@@ -703,17 +724,17 @@ async function assembleBundledSqliteAtomically(packDir) {
       const stat = await fs.stat(partPath);
       const hash = await sha256File(partPath);
       if (stat.size !== part.size || hash !== part.sha256) {
-        throw new Error(`Fragmento SQLite alterado: ${part.name}.`);
+        throw new Error(t("postinstall.sqlite_part_altered", { name: part.name }));
       }
       await appendFile(partPath, temporary);
     }
     const assembledHash = await sha256File(temporary);
     if (assembledHash !== manifest.sha256) {
-      throw new Error(`El SQLite reconstruido no superó SHA-256: ${assembledHash}.`);
+      throw new Error(t("postinstall.reconstructed_sqlite_sha_failed", { hash: assembledHash }));
     }
     await fs.rm(destination, { force: true });
     await fs.rename(temporary, destination);
-    console.log("[ibmi-docs] Data pack SQLite reconstruido y verificado desde fragmentos locales.");
+    console.log(`[ibmi-docs] ${t("postinstall.sqlite_reconstructed")}`);
   } catch (error) {
     await fs.rm(temporary, { force: true });
     throw error;
@@ -722,22 +743,22 @@ async function assembleBundledSqliteAtomically(packDir) {
 
 async function installModelAtomically(source, destination, expectedSha256, label) {
   const manifest = JSON.parse(await fs.readFile(path.join(source, "model-manifest.json"), "utf8"));
-  if (manifest.onnxSha256 !== expectedSha256) throw new Error(`El manifest ${label} no coincide con el release esperado.`);
+  if (manifest.onnxSha256 !== expectedSha256) throw new Error(t("postinstall.model_manifest_mismatch", { label }));
   const parts = Array.isArray(manifest.onnxParts) ? manifest.onnxParts : [];
-  if (!parts.length) throw new Error("El modelo distribuido no declara sus fragmentos ONNX.");
+  if (!parts.length) throw new Error(t("postinstall.model_no_onnx_parts"));
   for (const part of parts) {
     const actualHash = await sha256File(path.join(source, "onnx", part.name));
-    if (actualHash !== part.sha256) throw new Error(`Fragmento ONNX alterado: ${part.name}.`);
+    if (actualHash !== part.sha256) throw new Error(t("postinstall.onnx_part_altered", { name: part.name }));
   }
   try {
     if (await sha256File(path.join(destination, "onnx", "model_quantized.onnx")) === expectedSha256) {
-      // Un release puede corregir tokenizer/config sin cambiar los pesos ONNX.
-      // Sincronizar estos archivos evita conservar metadatos obsoletos al actualizar.
+      // A release may fix tokenizer/config without changing ONNX weights.
+      // Syncing these files avoids keeping stale metadata on update.
       await syncModelMetadata(source, destination);
       return;
     }
   } catch {
-    // La instalación no existe o está incompleta; se reemplaza a continuación.
+    // Installation does not exist or is incomplete; replace next.
   }
   const temporary = `${destination}.install-${process.pid}-${Date.now()}`;
   await fs.rm(temporary, { recursive: true, force: true });
@@ -750,7 +771,7 @@ async function installModelAtomically(source, destination, expectedSha256, label
     }
     const assembledHash = await sha256File(assembledModel);
     if (assembledHash !== expectedSha256) {
-      throw new Error(`El modelo ONNX ${label} reconstruido no superó SHA-256: ${assembledHash}.`);
+      throw new Error(t("postinstall.reconstructed_onnx_sha_failed", { label, hash: assembledHash }));
     }
     for (const part of parts) await fs.rm(path.join(temporary, "onnx", part.name), { force: true });
     await replaceDirectoryWithRollback(temporary, destination);
@@ -779,7 +800,7 @@ async function installQueryHeadAtomically(source, destination, expectedSha256) {
       return;
     }
   } catch {
-    // No existe o está incompleta; se reemplaza de forma atómica.
+    // Missing or incomplete; replace atomically.
   }
   const temporary = `${destination}.install-${process.pid}-${Date.now()}`;
   await fs.rm(temporary, { recursive: true, force: true });
@@ -787,7 +808,7 @@ async function installQueryHeadAtomically(source, destination, expectedSha256) {
     await fs.cp(source, temporary, { recursive: true, force: true });
     const actualSha = await sha256File(path.join(temporary, "neural-query-head.f32"));
     if (actualSha !== expectedSha256) {
-      throw new Error(`La cabeza neuronal no superó SHA-256: ${actualSha}.`);
+      throw new Error(t("postinstall.query_head_sha_failed", { hash: actualSha }));
     }
     await replaceDirectoryWithRollback(temporary, destination);
   } catch (error) {
@@ -820,15 +841,15 @@ async function sha256File(file) {
 if (require.main === module) {
   main().catch((error) => {
     const message = error instanceof Error ? error.stack || error.message : String(error);
-    console.error(`[ibmi-docs] No se pudo preparar la instalación local: ${message}`);
-    console.error("[ibmi-docs] Verifica acceso al release o configura IBMI_DOCS_RUNTIME_ASSET_BASE_URL hacia un mirror autorizado.");
-    console.error("[ibmi-docs] IBMI_DOCS_SKIP_MODEL_INSTALL=1 omite solo los modelos; no sustituye el data pack obligatorio.");
+    console.error(`[ibmi-docs] ${t("postinstall.fatal_prefix", { message })}`);
+    console.error(`[ibmi-docs] ${t("postinstall.fatal_hint_release")}`);
+    console.error(`[ibmi-docs] ${t("postinstall.fatal_hint_skip_models")}`);
     process.exit(1);
   });
 }
 
-// Exportaciones acotadas para pruebas de regresión del instalador. npm sigue
-// ejecutando el archivo directamente, por lo que no cambia el flujo postinstall.
+// Limited exports for installer regression tests. npm still runs the file
+// directly, so the postinstall flow is unchanged.
 module.exports = {
   acquireInstallLock,
   releaseInstallLock,

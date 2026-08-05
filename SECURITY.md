@@ -1,33 +1,35 @@
-# Política de seguridad
+# Security policy
 
-## Reportar problemas
+Language: **English** | [Deutsch](SECURITY.de.md)
 
-Abre un issue privado o público en GitHub con:
+## Reporting issues
 
-- versión del paquete
-- versión del data pack
-- sistema operativo
-- pasos de reproducción
-- logs relevantes sin secretos
+Open a private or public GitHub issue with:
 
-## Alcance
+- package version
+- Data Pack version
+- operating system
+- reproduction steps
+- relevant logs without secrets
 
-Este proyecto es un MCP documental local. Los reportes de seguridad útiles incluyen:
+## Scope
 
-- ejecución inesperada de comandos
-- lectura fuera del data pack configurado
-- exposición de rutas o secretos locales
-- bypass de la política anti-RDi runtime
-- vulnerabilidades de dependencias
-- corrupción de data packs
+This project is a local documentary MCP. Useful security reports include:
 
-## Política runtime
+- unexpected command execution
+- reads outside the configured Data Pack
+- exposure of local paths or secrets
+- bypass of the anti-RDi runtime policy
+- dependency vulnerabilities
+- Data Pack corruption
 
-El runtime público no debe requerir ni consultar:
+## Runtime policy
 
-- RDi instalado
-- Eclipse Help activo
-- endpoints locales privados de Eclipse/RDi Help usados solo para bootstrap
-- endpoints locales de bootstrap
+The public runtime must not require or query:
 
-`ibmi_docs_sync` solo puede consultar IBM Docs público cuando se habilita explícitamente con `IBMI_DOCS_ALLOW_NETWORK_SYNC=1`.
+- installed RDi
+- active Eclipse Help
+- private local Eclipse/RDi Help endpoints used only for bootstrap
+- local bootstrap endpoints
+
+`ibmi_docs_sync` may query public IBM Docs only when explicitly enabled with `IBMI_DOCS_ALLOW_NETWORK_SYNC=1`.

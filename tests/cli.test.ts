@@ -13,15 +13,15 @@ function runCli(args: string[]): { stdout: string; stderr: string; status: numbe
   return { stdout: result.stdout, stderr: result.stderr, status: result.status };
 }
 
-describe("CLI ibmi-docs", () => {
-  it("mantiene --version para la versión del programa", () => {
+describe("ibmi-docs CLI", () => {
+  it("keeps --version for the program version", () => {
     const result = runCli(["--version"]);
 
     expect(result.status).toBe(0);
     expect(result.stdout.trim()).toBe(packageJson.version);
   });
 
-  it("genera configuración Codex con el servidor compilado real", () => {
+  it("generates Codex config with the real compiled server", () => {
     const result = runCli(["codex-config"]);
 
     expect(result.status).toBe(0);
@@ -32,7 +32,7 @@ describe("CLI ibmi-docs", () => {
     expect(result.stdout).toContain('IBMI_DOCS_TOOL_PROFILE = "agent"');
   });
 
-  it("escapa rutas con apóstrofes y backslashes como strings TOML básicos", () => {
+  it("escapes paths with apostrophes and backslashes as basic TOML strings", () => {
     const pack = "C:\\Users\\O'Neil\\ibmi pack";
     const result = runCli(["codex-config", "--pack", pack]);
 
@@ -41,7 +41,7 @@ describe("CLI ibmi-docs", () => {
     expect(result.stdout).not.toContain("O''Neil");
   });
 
-  it("usa --ibmi-version para filtrar release IBM i sin chocar con Commander", () => {
+  it("uses --ibmi-version to filter IBM i release without clashing with Commander", () => {
     const result = runCli(["search", "CRTRPGMOD", "--category", "ile-rpg", "--ibmi-version", "7.5", "--limit", "1"]);
 
     expect(result.status).toBe(0);
@@ -50,17 +50,17 @@ describe("CLI ibmi-docs", () => {
     expect(parsed[0]?.version).toBe("7.5");
   });
 
-  it("genera report-query reproducible para feedback comunitario", () => {
+  it("generates reproducible report-query for community feedback", () => {
     const result = runCli(["report-query", "SND-MSG", "--category", "ile-rpg", "--expected-title", "SND-MSG", "--limit", "3"]);
 
     expect(result.status).toBe(0);
     const parsed = JSON.parse(result.stdout) as { diagnostics: { topResultTitle?: string; pass: boolean }; issueMarkdown: string; results: Array<{ title: string }> };
     expect(parsed.results.length).toBeGreaterThan(0);
     expect(parsed.diagnostics.topResultTitle).toBeTruthy();
-    expect(parsed.issueMarkdown).toContain("Reporte de búsqueda IBM i Docs");
+    expect(parsed.issueMarkdown).toContain("IBM i Docs search report");
   });
 
-  it("expone comandos CLI equivalentes a tools MCP públicas", () => {
+  it("exposes CLI commands equivalent to public MCP tools", () => {
     const help = runCli(["--help"]);
 
     expect(help.status).toBe(0);
@@ -73,7 +73,7 @@ describe("CLI ibmi-docs", () => {
     expect(help.stdout).toContain("validate-code-context");
   });
 
-  it("ejecuta comandos CLI nuevos con salida JSON reproducible", () => {
+  it("runs new CLI commands with reproducible JSON output", () => {
     const context = runCli(["context", "Crear programa SQLRPGLE con EXEC SQL", "--language", "SQLRPGLE", "--limit", "2"]);
     expect(context.status).toBe(0);
     expect(JSON.parse(context.stdout).taskPlan.family).toBe("neural_retrieval");
@@ -91,7 +91,7 @@ describe("CLI ibmi-docs", () => {
     expect(JSON.parse(validation.stdout).evidence.length).toBeGreaterThan(0);
   }, 360_000);
 
-  it("assist entrega solo la respuesta final salvo diagnóstico explícito", () => {
+  it("assist returns only the final answer unless diagnostics are explicit", () => {
     const result = runCli([
       "assist",
       "What is the command used to invoke RLU?",

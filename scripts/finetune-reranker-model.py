@@ -1,8 +1,8 @@
-"""Fine-tuning del cross-encoder multilingüe para reranking IBM i.
+"""Fine-tuning of the multilingual cross-encoder for IBM i reranking.
 
-El fixture global de evaluación queda completamente fuera del entrenamiento.
-Los negativos se minan por cercanía del bi-encoder afinado, no mediante listas
-de términos, categorías o reglas IBM i escritas a mano.
+The global evaluation fixture is fully excluded from training.
+Negatives are mined by proximity of the fine-tuned bi-encoder, not via lists
+of terms, categories, or hand-written IBM i rules.
 """
 
 from __future__ import annotations
@@ -42,7 +42,7 @@ PASSAGE_PREFIX = "passage: "
 
 @dataclass(frozen=True)
 class QaCase:
-    """Par pregunta/respuesta apto para entrenamiento o evaluación."""
+    """Question/answer pair suitable for training or evaluation."""
 
     case_id: str
     question: str
@@ -51,8 +51,8 @@ class QaCase:
 
 
 def parse_args() -> argparse.Namespace:
-    """Define un experimento reproducible y configurable."""
-    parser = argparse.ArgumentParser(description="Fine-tuning del reranker Transformer IBM i Docs")
+    """Define a reproducible, configurable experiment."""
+    parser = argparse.ArgumentParser(description="IBM i Docs Transformer reranker fine-tuning")
     parser.add_argument(
         "--dataset",
         type=Path,
@@ -67,7 +67,7 @@ def parse_args() -> argparse.Namespace:
         "--feedback",
         type=Path,
         default=ROOT / "data/training/neural-feedback-v1.json",
-        help="Casos de retroalimentación observados en uso real, sin reglas runtime.",
+        help="Feedback cases observed in real use, without runtime rules.",
     )
     parser.add_argument(
         "--semantic-model",
@@ -77,7 +77,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--query-head",
         type=Path,
-        help="Cabeza neuronal query->passage usada por runtime para minar candidatos end-to-end.",
+        help="Neural query->passage head used by runtime to mine end-to-end candidates.",
     )
     parser.add_argument("--base-model", default="cross-encoder/mmarco-mMiniLMv2-L12-H384-v1")
     parser.add_argument("--output", type=Path, default=ROOT / ".tmp/reranker-finetune")
@@ -97,8 +97,8 @@ def parse_args() -> argparse.Namespace:
         type=int,
         default=1_000,
         help=(
-            "Cantidad de casos generales reinyectados al ajustar feedback contra el corpus. "
-            "Evita olvido catastrófico sin introducir reglas runtime."
+            "Number of general cases replayed when tuning feedback against the corpus. "
+            "Avoids catastrophic forgetting without introducing runtime rules."
         ),
     )
     parser.add_argument("--corpus-pack", type=Path, default=ROOT / "data/pack")
@@ -107,7 +107,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
-    """Entrena, valida y abre el test ciego únicamente al finalizar."""
+    """Train, validate, and open the blind test only at the end."""
     args = parse_args()
     configure_reproducibility(args.seed)
     args.output.mkdir(parents=True, exist_ok=True)
@@ -116,7 +116,7 @@ def main() -> None:
     raw_holdout = read_json_array(args.holdout)
     holdout = deduplicate_cases(to_usable_cases(raw_holdout, require_answered=False), unique_questions=True)
     if len(holdout) <= args.validation_cases:
-        raise ValueError(f"Holdout insuficiente: {len(holdout)} casos para {args.validation_cases} de validación.")
+        raise ValueError(f"Insufficient holdout: {len(holdout)} cases for {args.validation_cases} validation cases."
 
     holdout_ids = {case.case_id for case in holdout}
     holdout_questions = {fold(case.question) for case in holdout}
@@ -141,8 +141,8 @@ def main() -> None:
             and pair_signature(case) not in holdout_pairs
         ]
     train = deduplicate_cases(replay_train, unique_questions=False)
-    # Pondera feedback escaso dentro del replay sin introducir reglas runtime.
-    # Cada repetición sigue actualizando los pesos completos del Transformer.
+    # Weights sparse feedback within replay without introducing runtime rules.
+    # Each repetition still updates the full Transformer weights.
     for repetition in range(max(1, args.feedback_repetitions)):
         train.extend(
             QaCase(
@@ -155,7 +155,7 @@ def main() -> None:
         )
     random.Random(args.seed + 1).shuffle(train)
     if not args.feedback_corpus_only and len(train) < min(5_000, args.max_train_cases):
-        raise ValueError(f"Solo quedaron {len(train)} pares limpios para el reranker.")
+        raise ValueError(f"Only {len(train)} clean pairs remained for the reranker.")
 
     holdout_order = list(holdout)
     random.Random(args.seed).shuffle(holdout_order)
@@ -303,8 +303,8 @@ def main() -> None:
     )
     tuned_test_metrics = test_evaluator(trainer.model, output_path=str(args.output / "tuned-test"))
 
-    # La línea base del test se calcula después del entrenamiento para que el
-    # test ciego no influya en decisiones de checkpoint ni hiperparámetros.
+    # The test baseline is computed after training so the
+    # blind test does not influence checkpoint or hyperparameter decisions.
     base_model = CrossEncoder(
         args.base_model,
         device=device,
@@ -341,19 +341,19 @@ def main() -> None:
         "testCount": len(test),
         "trainSourceCounts": dict(Counter(case.source_id for case in train).most_common()),
         "holdoutPolicy": (
-            "El fixture global completo se excluye por ID, firma de pregunta y firma pregunta/respuesta; "
-            "validación selecciona el checkpoint y test se abre al final."
+            "The full global fixture is excluded by ID, question signature, and question/answer signature; "
+            "validation selects the checkpoint and test opens at the end."
         ),
         "negativeMining": (
-            "Vecinos semánticos del bi-encoder IBM i y su cabeza neuronal query->passage; "
-            "sin términos ni categorías manuales."
+            "Semantic neighbors from the IBM i bi-encoder and its neural query->passage head; "
+            "without manual terms or categories."
             if args.query_head
-            else "Vecinos semánticos del bi-encoder IBM i afinado; sin términos ni categorías manuales."
+            else "Semantic neighbors from the fine-tuned IBM i bi-encoder; without manual terms or categories."
         ),
         "loss": (
-            "BinaryCrossEntropyLoss con positivos y negativos semánticos explícitos."
+            "BinaryCrossEntropyLoss with explicit semantic positives and negatives."
             if effective_loss == "bce"
-            else "MultipleNegativesRankingLoss relativa con negativos semánticos difíciles e in-batch."
+            else "Relative MultipleNegativesRankingLoss with hard semantic and in-batch negatives."
         ),
         "feedbackCorpusOnly": args.feedback_corpus_only,
         "feedbackCorpusReplayCases": (
@@ -386,7 +386,7 @@ def mine_semantic_negatives(
     batch_size: int,
     query_head: dict[str, Any] | None = None,
 ) -> list[list[int]]:
-    """Mina respuestas cercanas pero no equivalentes para cada pregunta."""
+    """Mine nearby but non-equivalent answers for each question."""
     questions = model.encode(
         [QUERY_PREFIX + case.question for case in cases],
         batch_size=batch_size,
@@ -417,7 +417,7 @@ def select_negative_indices(
     cases: list[QaCase],
     count: int,
 ) -> list[list[int]]:
-    """Selecciona top-k por coseno en bloques sin materializar una matriz N²."""
+    """Select top-k by cosine in blocks without materializing an N² matrix."""
     selected: list[list[int]] = []
     folded_questions = [fold(case.question) for case in cases]
     folded_answers = [fold(case.answer) for case in cases]
@@ -439,7 +439,7 @@ def select_negative_indices(
                 if len(negatives) >= count:
                     break
             if len(negatives) < count:
-                raise ValueError(f"No se pudieron minar {count} negativos para {cases[source_index].case_id}.")
+                raise ValueError(f"Could not mine {count} negatives for {cases[source_index].case_id}.")
             selected.append(negatives)
     return selected
 
@@ -455,12 +455,12 @@ def build_feedback_corpus_dataset(
     seed: int,
     query_head: dict[str, Any] | None = None,
 ) -> tuple[Dataset, list[dict[str, Any]]]:
-    """Mina positivos y negativos reales del mismo corpus usado por runtime.
+    """Mine real positives and negatives from the same corpus used by runtime.
 
-    El positivo maximiza la similitud con la respuesta esperada. Los negativos
-    maximizan simultáneamente afinidad con la pregunta y desacuerdo con esa
-    respuesta, lo que favorece confusiones semánticas reales sin listas de
-    términos ni casos codificados en el runtime.
+    The positive maximizes similarity with the expected answer. Negatives
+    simultaneously maximize affinity with the question and disagreement with that
+    answer, favoring real semantic confusions without lists of
+    terms or hard-coded runtime cases.
     """
     sqlite_path = corpus_pack / "ibmi-docs.sqlite"
     if not sqlite_path.exists():
@@ -477,7 +477,7 @@ def build_feedback_corpus_dataset(
             """
         ).fetchall()
     if not rows:
-        raise ValueError("El corpus no contiene documentos vectorizados para minar feedback.")
+        raise ValueError("Corpus contains no vectorized documents to mine feedback.")
 
     dimensions = int(rows[0][6])
     document_vectors = np.vstack([
@@ -507,11 +507,11 @@ def build_feedback_corpus_dataset(
         positive_scores = document_vectors @ answer_vectors[case_index]
         positive_index = int(np.argmax(positive_scores))
         question_scores = document_vectors @ question_vectors[case_index]
-        # Los negativos deben reproducir el pool que verá el reranker en
-        # producción: los falsos positivos más altos de la cabeza neuronal.
-        # Solo se excluyen pasajes casi equivalentes al positivo según el mismo
-        # espacio semántico, evitando etiquetar como negativo otro documento
-        # conceptualmente correcto sin recurrir a nombres o categorías.
+        # Negatives must reproduce the pool the reranker will see in
+        # production: the highest false positives from the neural head.
+        # Only passages nearly equivalent to the positive are excluded in the same
+        # semantic space, avoiding labeling another conceptually correct document
+        # as negative without resorting to names or categories.
         contrast_scores = question_scores.copy()
         equivalent_floor = float(positive_scores[positive_index]) * 0.85
         negative_indices = [
@@ -521,7 +521,7 @@ def build_feedback_corpus_dataset(
             and float(positive_scores[int(index)]) < equivalent_floor
         ][:negatives_per_query]
         if len(negative_indices) < negatives_per_query:
-            raise ValueError(f"No se pudieron minar negativos de corpus para {case.case_id}.")
+            raise ValueError(f"Could not mine corpus negatives for {case.case_id}.")
         positive_passage = render_corpus_feedback_passage(rows[positive_index])
         negative_passages = [render_corpus_feedback_passage(rows[index]) for index in negative_indices]
         for _ in range(repetitions):
@@ -570,7 +570,7 @@ def build_feedback_corpus_dataset(
 
 
 def render_corpus_feedback_passage(row: tuple[Any, ...]) -> str:
-    """Replica el formato de entrada usado por neuralReranker.ts."""
+    """Replicate the input format used by neuralReranker.ts."""
     breadcrumbs = json.loads(str(row[2] or "[]"))
     return ". ".join(filter(None, [
         str(row[1]),
@@ -582,7 +582,7 @@ def render_corpus_feedback_passage(row: tuple[Any, ...]) -> str:
 
 
 def build_ranking_dataset(cases: list[QaCase], negatives: list[list[int]], seed: int) -> Dataset:
-    """Construye filas n-tuple para aprender orden relativo sin etiquetas absolutas."""
+    """Build n-tuple rows to learn relative order without absolute labels."""
     records: list[tuple[str, ...]] = []
     for index, case in enumerate(cases):
         records.append(tuple([
@@ -601,7 +601,7 @@ def build_ranking_dataset(cases: list[QaCase], negatives: list[list[int]], seed:
 
 
 def build_binary_dataset(cases: list[QaCase], negatives: list[list[int]], seed: int) -> Dataset:
-    """Construye pares etiquetados y evita falsos negativos entre paráfrasis."""
+    """Build labeled pairs and avoid false negatives between paraphrases."""
     records: list[tuple[str, str, float]] = []
     for index, case in enumerate(cases):
         records.append((case.question, case.answer, 1.0))
@@ -625,7 +625,7 @@ def build_reranking_samples(
     batch_size: int,
     query_head: dict[str, Any] | None = None,
 ) -> list[dict[str, str | list[str]]]:
-    """Crea candidatos semánticamente difíciles para evaluación de ranking."""
+    """Create semantically hard candidates for ranking evaluation."""
     question_vectors = model.encode(
         [QUERY_PREFIX + case.question for case in cases],
         batch_size=batch_size,
@@ -659,7 +659,7 @@ def build_reranking_samples(
 
 
 def configure_reproducibility(seed: int) -> None:
-    """Fija semillas del experimento, no decisiones del runtime."""
+    """Fix experiment seeds, not runtime decisions."""
     random.seed(seed)
     torch.manual_seed(seed)
     if torch.cuda.is_available():
@@ -669,14 +669,14 @@ def configure_reproducibility(seed: int) -> None:
 
 
 def load_query_head(directory: Path) -> dict[str, Any]:
-    """Carga la MLP residual que gobierna la recuperación del runtime."""
+    """Load the residual MLP that governs runtime retrieval."""
     manifest = json.loads((directory / "model-manifest.json").read_text(encoding="utf-8"))
     dimensions = int(manifest["dimensions"])
     hidden = int(manifest["hiddenDimensions"])
     raw = np.fromfile(directory / "neural-query-head.f32", dtype="<f4")
     expected = dimensions * hidden + hidden + hidden * dimensions + dimensions
     if raw.size != expected:
-        raise ValueError(f"La cabeza neuronal contiene {raw.size} floats; se esperaban {expected}.")
+        raise ValueError(f"Neural head contains {raw.size} floats; expected {expected}."
     offset = 0
     w1 = raw[offset : offset + dimensions * hidden].reshape(dimensions, hidden)
     offset += dimensions * hidden
@@ -697,7 +697,7 @@ def load_query_head(directory: Path) -> dict[str, Any]:
 
 
 def apply_query_head(vectors: np.ndarray, head: dict[str, Any] | None) -> np.ndarray:
-    """Transforma preguntas hacia el espacio passage sin reglas léxicas."""
+    """Transform queries into passage space without lexical rules."""
     values = vectors.astype(np.float32, copy=False)
     if head is None:
         return values
@@ -717,7 +717,7 @@ def apply_query_head(vectors: np.ndarray, head: dict[str, Any] | None) -> np.nda
 def read_json_array(source: Path) -> list[dict[str, Any]]:
     payload = json.loads(source.read_text(encoding="utf-8"))
     if not isinstance(payload, list):
-        raise TypeError(f"{source} no contiene un arreglo JSON.")
+        raise TypeError(f"{source} does not contain a JSON array.")
     return payload
 
 

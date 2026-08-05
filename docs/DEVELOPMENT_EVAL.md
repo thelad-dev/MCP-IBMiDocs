@@ -1,54 +1,56 @@
-# Evaluación y dataset de desarrollo con bancos de preguntas IBM i / AS400
+# Evaluation and development dataset with IBM i / AS400 question banks
 
-Este proyecto incluye un flujo de **dataset de desarrollo** para validar y, más adelante, preparar pares candidatos para fine-tuning del recuperador semántico del MCP.
+Language: **English** | [Deutsch](de/DEVELOPMENT_EVAL.md)
 
-## Decisión de diseño: Q/A externo, no inventado
+This project includes a **development dataset** flow to validate and, later, prepare candidate pairs for fine-tuning the MCP semantic retriever.
 
-Para preguntas y respuestas usamos **fuentes externas trazables**: bancos comunitarios, PDF aportado para QA, páginas públicas candidatas y la API de Stack Exchange.
+## Design decision: external Q/A, not invented
 
-No generamos respuestas "ground truth" desde el propio corpus del MCP, porque eso contaminaría la evaluación: si el MCP falla por un hueco documental, no queremos entrenarlo con una respuesta fabricada por nosotros y declarar victoria con confeti barato.
+For questions and answers we use **traceable external sources**: community banks, PDF contributed for QA, candidate public pages, and the Stack Exchange API.
 
-Regla práctica:
+We do not generate "ground truth" answers from the MCP's own corpus, because that would contaminate evaluation: if the MCP fails due to a documentary gap, we do not want to train it on an answer we fabricated and declare victory with cheap confetti.
 
-- **Q/A evaluable**: debe venir de una fuente externa con pregunta y respuesta.
-- **Pares sintéticos**, si se crean más adelante: solo sirven como señales auxiliares de retrieval o hard negatives; no como verdad de respuesta.
-- **Fine-tuning**: antes de usar una fuente para entrenamiento distribuible, revisar permiso/licencia y conservar atribución.
+Practical rule:
 
-## Principios
+- **Evaluable Q/A**: must come from an external source with question and answer.
+- **Synthetic pairs**, if created later: only serve as auxiliary retrieval signals or hard negatives; not as answer truth.
+- **Fine-tuning**: before using a source for distributable training, review permission/license and keep attribution.
 
-- Es **solo para desarrollo, QA y experimentación de fine-tuning**.
-- No se registra como tool MCP.
-- No se instala como recurso runtime para usuarios finales.
-- No forma parte del data pack documental que consulta `ibmi_docs_assist`.
-- No reemplaza IBM Docs ni el corpus oficial exportado; sirve para encontrar regresiones, huecos y preguntas reales formuladas por humanos.
-- Las fuentes sin licencia verificada se mantienen como `devOnly` y solo se extraen con `--include-unverified`.
+## Principles
 
-## Archivos principales
+- It is **for development, QA, and fine-tuning experimentation only**.
+- It is not registered as an MCP tool.
+- It is not installed as a runtime resource for end users.
+- It is not part of the documentary Data Pack queried by `ibmi_docs_assist`.
+- It does not replace IBM Docs or the official exported corpus; it helps find regressions, gaps, and real questions formulated by humans.
+- Sources without verified license remain `devOnly` and are extracted only with `--include-unverified`.
+
+## Main files
 
 ```text
-tests/fixtures/question-bank.sources.json          # registry auditable de fuentes
-tests/fixtures/dev-question-bank.sample.json       # fixture pequeño versionado para ejemplos
-tests/fixtures/dev-question-bank.global.json       # fixture histórico de desarrollo
-tests/fixtures/dev-question-bank.ibmiskills-cache.json # cache curado reproducible de IBMiSkills
-scripts/extract-question-bank.ts                   # extractor/consolidador
-scripts/dev-question-bank-eval.ts                  # harness de evaluación contra el MCP real
-data/eval/question-bank/                           # salidas locales ignoradas por Git
-data/eval/question-bank/cache/                     # cache local ignorado para APIs externas
+tests/fixtures/question-bank.sources.json          # auditable source registry
+tests/fixtures/dev-question-bank.sample.json       # small versioned fixture for examples
+tests/fixtures/dev-question-bank.global.json       # historical development fixture
+tests/fixtures/dev-question-bank.ibmiskills-cache.json # reproducible IBMiSkills curated cache
+scripts/extract-question-bank.ts                   # extractor/consolidator
+scripts/dev-question-bank-eval.ts                  # evaluation harness against the real MCP
+data/eval/question-bank/                           # local Git-ignored outputs
+data/eval/question-bank/cache/                     # Git-ignored local cache for external APIs
 ```
 
-## Registry de fuentes
+## Source registry
 
-El registry `tests/fixtures/question-bank.sources.json` separa tres tipos de fuente:
+The registry `tests/fixtures/question-bank.sources.json` separates three source types:
 
-| kind | Uso | Ejemplo |
+| kind | Use | Example |
 | --- | --- | --- |
-| `fixture` | Cache local curado y reproducible | `ibmiskills-curated-cache` |
-| `pdf` | PDF local aportado para QA | `kupdf-master-question-bank` |
-| `web` | Fuente pública candidata | Go4AS400, InterviewBit, Adaface, etc. |
-| `allinterview` | Fuente comunitaria con ranking por votos | ALLInterview IBM AS400/RPG/DB400 |
-| `stackexchange` | Preguntas reales vía API pública | Stack Overflow tags/search IBM i |
+| `fixture` | Curated, reproducible local cache | `ibmiskills-curated-cache` |
+| `pdf` | Local PDF contributed for QA | `kupdf-master-question-bank` |
+| `web` | Candidate public source | Go4AS400, InterviewBit, Adaface, etc. |
+| `allinterview` | Community source with vote ranking | ALLInterview IBM AS400/RPG/DB400 |
+| `stackexchange` | Real questions via public API | Stack Overflow tags/search IBM i |
 
-Cada fuente declara:
+Each source declares:
 
 - `id`
 - `kind`
@@ -57,60 +59,60 @@ Cada fuente declara:
 - `licenseNote`
 - `redistributable`
 - `devOnly`
-- `urls` o `path`
-- en `stackexchange`: `site`, `tags`, `searchQueries`, `maxPagesPerTag`, `maxPagesPerQuery`
+- `urls` or `path`
+- in `stackexchange`: `site`, `tags`, `searchQueries`, `maxPagesPerTag`, `maxPagesPerQuery`
 
-Las fuentes con `licenseStatus: "unknown"` no se extraen por defecto. Requieren `--include-unverified` y sus resultados deben quedarse en `data/eval/`.
+Sources with `licenseStatus: "unknown"` are not extracted by default. They require `--include-unverified` and their results must stay in `data/eval/`.
 
-La fuente Stack Exchange queda como `open-license` pero `devOnly`; el extractor conserva URL, `questionId`, `answerId`, autor, tags y nota de licencia en cada caso para que podamos auditar atribución.
+The Stack Exchange source is `open-license` but `devOnly`; the extractor keeps URL, `questionId`, `answerId`, author, tags, and license note per case so we can audit attribution.
 
-Política obligatoria para Stack Overflow / Stack Exchange:
+Mandatory policy for Stack Overflow / Stack Exchange:
 
-- Se prioriza `accepted_answer_id` / `is_accepted` cuando existe.
-- Si no hay respuesta aceptada, se elige la respuesta con mayor score positivo.
-- No se aceptan respuestas no aceptadas con score `0` o negativo.
-- Las caches antiguas sin metadata `selectionPolicy` se filtran por `accepted=true` o `score>=1`, y deben refrescarse con `--refresh-cache` cuando la API deje de aplicar throttle.
-- El extractor escribe `selectionPolicy: "accepted-answer-first-else-top-positive-score"` en nuevas extracciones Stack Exchange.
+- Prefer `accepted_answer_id` / `is_accepted` when it exists.
+- If there is no accepted answer, choose the answer with the highest positive score.
+- Do not accept unaccepted answers with score `0` or negative.
+- Old caches without `selectionPolicy` metadata are filtered by `accepted=true` or `score>=1`, and must be refreshed with `--refresh-cache` when the API stops throttling.
+- The extractor writes `selectionPolicy: "accepted-answer-first-else-top-positive-score"` in new Stack Exchange extractions.
 
-## Cache local de fuentes API
+## Local API source cache
 
-Las fuentes tipo `stackexchange` usan cache local en:
+`stackexchange`-type sources use local cache at:
 
 ```text
 data/eval/question-bank/cache/<source-id>.cases.json
 ```
 
-Motivo:
+Reason:
 
-- evita quemar cuota de la API en cada ejecución;
-- permite repetir gates locales aunque Stack Exchange esté temporalmente limitado;
-- mantiene las salidas pesadas fuera del repo y fuera de npm;
-- permite refrescar manualmente cuando queramos renovar la bolsa de preguntas.
+- avoid burning API quota on every run;
+- allow repeating local gates even when Stack Exchange is temporarily limited;
+- keep heavy outputs out of the repo and out of npm;
+- allow manual refresh when we want to renew the question pool.
 
-Para forzar una actualización desde internet:
+To force an update from the internet:
 
-```powershell
+```bash
 npm run dataset:question-bank:refresh-cache
 ```
 
-Si la API responde con cuota agotada o límite temporal, el extractor no debe romper toda la generación si existe cache local; usa cache por defecto salvo que se pida `--refresh-cache`.
+If the API responds with quota exhausted or temporary limit, the extractor must not break the entire generation if local cache exists; it uses cache by default unless `--refresh-cache` is requested.
 
-## Reconstruir dataset confiable
+## Rebuild trusted dataset
 
-Usa solo fuentes confirmadas o caches curados ya aceptados para desarrollo:
+Use only confirmed sources or already accepted curated caches for development:
 
-```powershell
+```bash
 npm run dataset:question-bank:trusted
 ```
 
-Salida local esperada:
+Expected local output:
 
 ```text
 data/eval/question-bank/dev-question-bank.trusted.json
 data/eval/question-bank/trusted-report.json
 ```
 
-Ejecución local de referencia antes de ampliar Stack Exchange:
+Reference local run before expanding Stack Exchange:
 
 ```text
 total: 1626
@@ -120,22 +122,22 @@ bySourceKind:
   pdf: 1331
 ```
 
-## Reconstruir dataset extendido local
+## Rebuild extended local dataset
 
-Incluye fuentes públicas candidatas con licencia todavía no verificada:
+Includes candidate public sources with license not yet verified:
 
-```powershell
+```bash
 npm run dataset:question-bank
 ```
 
-Salida local esperada:
+Expected local output:
 
 ```text
 data/eval/question-bank/dev-question-bank.full-local.json
 data/eval/question-bank/full-local-report.json
 ```
 
-Última ejecución local de referencia:
+Last reference local run:
 
 ```text
 total: 2210
@@ -155,9 +157,9 @@ bySourceKind:
   nick-litten-web: 2
 ```
 
-> Nota: algunas fuentes candidatas pueden fallar por TLS, protección anti-bot o cambios de HTML. El extractor no debe romper el flujo completo por una fuente caída; registra el fallo y continúa con las demás.
+> Note: some candidate sources may fail due to TLS, anti-bot protection, or HTML changes. The extractor must not break the full flow for one failed source; it logs the failure and continues with the others.
 
-Última ejecución local de referencia tras ampliar fuentes externas y cache de Stack Exchange:
+Last reference local run after expanding external sources and Stack Exchange cache:
 
 ```text
 total: 10416
@@ -182,7 +184,7 @@ bySourceKind:
   multisoft-web: 43
 ```
 
-Detalle local por fuente de la misma ejecución:
+Local detail by source from the same run:
 
 ```text
 allinterview-ibm-as400-family-broad   total=2426  eligible=2426
@@ -197,7 +199,7 @@ adaface-ibm-rpg                       total=155   eligible=125
 go4as400-faq                          total=262   eligible=92
 ```
 
-Última ejecución histórica antes de la expansión amplia:
+Historical run before the broad expansion:
 
 ```text
 total: 5055
@@ -219,67 +221,69 @@ bySourceKind:
   multisoft-web: 11
 ```
 
-Lectura honesta del número:
+Honest reading of the numbers:
 
-- Ya se supera el mínimo de **8K casos elegibles** para QA/fine-tuning experimental local.
-- También se supera la meta de **10K casos totales trazables**.
-- No se debe rellenar el faltante con respuestas generadas.
-- Si una fuente pública queda caída, expirada o protegida, se conserva como candidata pero se reporta la brecha.
+- The minimum of **8K eligible cases** for local QA/experimental fine-tuning is already exceeded.
+- The goal of **10K total traceable cases** is also exceeded.
+- Do not fill gaps with generated answers.
+- If a public source is down, expired, or protected, keep it as a candidate but report the gap.
 
-## Reconstruir dataset externo sin PDF
+## Rebuild external dataset without PDF
 
-Cuando queramos medir únicamente preguntas extraídas desde internet, sin el PDF local:
+When we want to measure only questions extracted from the internet, without the local PDF:
 
-```powershell
+```bash
 npm run dataset:question-bank:external
 ```
 
-Salida local:
+Local output:
 
 ```text
 data/eval/question-bank/dev-question-bank.external-local.json
 data/eval/question-bank/external-local-report.json
 ```
 
-Variante con solo fuentes externas confirmadas/abiertas, sin candidatas `unknown`:
+Variant with only confirmed/open external sources, without `unknown` candidates:
 
-```powershell
+```bash
 npm run dataset:question-bank:trusted-external
 ```
 
-## Meta de expansión 5K/10K
+## 5K/10K expansion goal
 
-La meta operativa queda así:
+The operational goal is:
 
-1. **Mínimo útil**: 5K casos Q/A reales o trazables.
-2. **Meta preferida**: 10K casos Q/A reales o casi reales.
-3. **Criterio de calidad**: no sacrificar trazabilidad por volumen.
-4. **Si no llegamos a 5K con respuestas externas confiables**, se reporta como brecha de fuentes, no se rellena con respuestas generadas.
-5. **Rotación de gates**: los tests de 100 preguntas deben tomar muestras cambiantes desde la bolsa global de casos externos.
+1. **Useful minimum**: 5K real or traceable Q/A cases.
+2. **Preferred goal**: 10K real or near-real Q/A cases.
+3. **Quality criterion**: do not sacrifice traceability for volume.
+4. **If we do not reach 5K with reliable external answers**, report it as a source gap, do not fill with generated answers.
+5. **Gate rotation**: 100-question tests must take changing samples from the global external case pool.
 
-Fuentes externas actuales ampliadas:
+Current expanded external sources:
 
 - IBMiSkills.
-- PDF local aportado para QA.
+- Local PDF contributed for QA.
 - Go4AS400.
-- AS400 and SQL Tricks, serie ampliada, actualmente puede fallar por disponibilidad/certificado/dominio.
-- Stack Overflow vía Stack Exchange API (`ibm-midrange`, `rpgle`, `db2-400` + búsquedas IBM i), con política accepted/top-positive.
-- ALLInterview IBM AS400/RPG400/COBOL400/DB400/COOLPLEX como candidato no verificado y devOnly, ordenado por feedback comunitario.
-- CrowdforGeeks AS400/IBM AS400/IBM RPG/RPGLE/CL400 como candidato no verificado, usando HTTP plano porque HTTPS falla por certificado.
-- Nick Litten AS400/CL como candidato no verificado.
-- PDFCoffee previews públicos como candidato no verificado.
-- InterviewBit, Multisoft, Adaface, AS400Error Blogspot, Aired, Utkrusht, FinalRoundAI y otros candidatos ya registrados.
+- AS400 and SQL Tricks, expanded series, currently may fail due to availability/certificate/domain.
+- Stack Overflow via Stack Exchange API (`ibm-midrange`, `rpgle`, `db2-400` + IBM i searches), with accepted/top-positive policy.
+- ALLInterview IBM AS400/RPG400/COBOL400/DB400/COOLPLEX as unverified devOnly candidate, sorted by community feedback.
+- CrowdforGeeks AS400/IBM AS400/IBM RPG/RPGLE/CL400 as unverified candidate, using plain HTTP because HTTPS fails on certificate.
+- Nick Litten AS400/CL as unverified candidate.
+- PDFCoffee public previews as unverified candidate.
+- InterviewBit, Multisoft, Adaface, AS400Error Blogspot, Aired, Utkrusht, FinalRoundAI, and other already registered candidates.
 
-## Evaluar el MCP con preguntas reales
+## Evaluate the MCP with real questions
 
-El harness levanta el servidor compilado por `stdio` y llama la tool pública
-`ibmi_docs_assist`, exactamente como un cliente MCP de usuario:
+The harness starts the compiled server over `stdio` and calls the public tool
+`ibmi_docs_assist`, exactly like an end-user MCP client:
 
-```powershell
+```bash
 npm run eval:question-bank
 ```
 
-Con dataset extendido local:
+With extended local dataset:
+
+### PowerShell
 
 ```powershell
 npx tsx scripts/dev-question-bank-eval.ts `
@@ -291,47 +295,60 @@ npx tsx scripts/dev-question-bank-eval.ts `
   --out data/eval/question-bank/eval-report.json
 ```
 
-## Qué mide el harness
+### Bash
 
-La automatización comprueba primero el contrato observable:
+```bash
+npx tsx scripts/dev-question-bank-eval.ts \
+  --fixture data/eval/question-bank/dev-question-bank.full-local.json \
+  --pack data/pack \
+  --sample-size 300 \
+  --random-sample \
+  --min-pass-rate 0.95 \
+  --out data/eval/question-bank/eval-report.json
+```
 
-- exactamente un bloque público de texto;
-- ausencia de `structuredContent`, scores, IDs, planes o etiquetas internas;
-- respuesta no vacía y ausencia de términos tangenciales conocidos por el fixture;
-- presencia de señales esperadas como ayuda de regresión, nunca como juez semántico definitivo.
+## What the harness measures
 
-El umbral automatizado por caso es `0.85` y el gate agregado obligatorio exige al menos `95%` de
-casos aprobados. Esos números no convierten una comparación textual en razonamiento: después de cada
-lote amplio, el mantenedor debe revisar conceptualmente los fallos y una muestra de los aprobados,
-comparando el significado de la respuesta pública contra el ground truth.
+Automation first checks the observable contract:
 
-El reporte se guarda en `data/eval/` y no se publica. No se permite medir una API privada de
-`CorpusRepository` y declarar que el MCP de usuario funciona: sería aprobar al doble de riesgo y
-mandar al titular a producción. Una pequeña obra de teatro, pero no una prueba.
+- exactly one public text block;
+- absence of `structuredContent`, scores, IDs, plans, or internal labels;
+- non-empty response and absence of known tangential terms from the fixture;
+- presence of expected signals as regression help, never as definitive semantic judge.
 
-No buscamos memorizar bancos de entrevista. Buscamos detectar cuándo el MCP se va de paseo turístico por Narnia en vez de recuperar la evidencia correcta.
+The automated per-case threshold is `0.85` and the mandatory aggregate gate requires at least `95%` of
+cases passed. Those numbers do not turn textual comparison into reasoning: after each
+large batch, the maintainer must conceptually review failures and a sample of passes,
+comparing the meaning of the public response against ground truth.
 
-## Fine-tuning completo del Transformer
+The report is saved in `data/eval/` and is not published. Measuring a private
+`CorpusRepository` API and declaring the end-user MCP works is not allowed: it would approve at double risk and
+send the holder to production. Small theater, but not a test.
 
-El runtime usa `models/ibmi-e5-base-finetuned-v1`: una exportación ONNX q8 de
-`intfloat/multilingual-e5-base` con 768 dimensiones, cuyos pesos se ajustaron de extremo a extremo
-con 6.000 pares IBM i. Un segundo modelo en `models/ibmi-reranker-finetuned-v1` relee pregunta y
-evidencia conjuntamente antes de componer la respuesta.
-La salida de consulta atraviesa además `models/ibmi-neural-query-head-v1`, una MLP residual entrenada
-contra los 7.027 vectores documentales reales. El runtime conserva siempre la geometría fundacional
-E5 como segunda vista neuronal de cobertura; no es una ruta legacy ni utiliza matching textual.
-El fixture global se excluye por ID, firma de pregunta y firma pregunta/respuesta; validación
-selecciona el checkpoint y el resto se abre una sola vez como prueba ciega final.
+We are not trying to memorize interview banks. We want to detect when the MCP goes on a tourist trip to Narnia instead of retrieving the correct evidence.
 
-Resultado previo a cuantización en el holdout ciego:
+## Full Transformer fine-tuning
+
+Runtime uses `models/ibmi-e5-base-finetuned-v1`: a q8 ONNX export of
+`intfloat/multilingual-e5-base` with 768 dimensions, whose weights were tuned end-to-end
+with 6,000 IBM i pairs. A second model in `models/ibmi-reranker-finetuned-v1` jointly re-reads question and
+evidence before composing the answer.
+Query output also passes through `models/ibmi-neural-query-head-v1`, a residual MLP trained
+against the 7,027 real document vectors. Runtime always keeps foundational E5 geometry as a second neural coverage view; it is not a legacy route and does not use textual matching.
+The global fixture is excluded by ID, question signature, and question/answer signature; validation
+selects the checkpoint and the rest opens once as a final blind test.
+
+Pre-quantization result on blind holdout:
 
 - MRR@10: `0.4951` → `0.6233`;
 - top-1: `41.01%` → `51.56%`;
 - top-5: `60.67%` → `77.22%`;
 - top-10: `69.30%` → `84.65%`.
 
-La pérdida es `MultipleNegativesRankingLoss` simétrica (`query_to_doc` + `doc_to_query`) y los lotes
-usan `NO_DUPLICATES`. Para reproducirlo en un entorno Python con PyTorch/Sentence Transformers:
+Loss is symmetric `MultipleNegativesRankingLoss` (`query_to_doc` + `doc_to_query`) and batches
+use `NO_DUPLICATES`. To reproduce in a Python environment with PyTorch/Sentence Transformers:
+
+### PowerShell
 
 ```powershell
 python -m venv .tmp/finetune-venv
@@ -343,42 +360,54 @@ npm run train:embedding:export
 npm run train:query-head
 ```
 
-Los checkpoints, datasets y reportes completos permanecen en `.tmp/` o `data/eval/`. Solo se
-versiona el modelo ONNX cuantizado, su tokenizer y `model-manifest.json` después de superar la línea
-base, reconstruir el corpus y pasar el gate MCP end-to-end.
+### Bash
 
-## Líneas futuras de mejora neuronal
+```bash
+python -m venv .tmp/finetune-venv
+source .tmp/finetune-venv/bin/activate
+python -m pip install torch sentence-transformers datasets accelerate \
+  "optimum[onnxruntime]" onnx onnxruntime
+npm run train:embedding:finetune
+npm run train:embedding:export
+npm run train:query-head
+```
 
-El dataset consolidado puede alimentar estas líneas de trabajo:
+Checkpoints, datasets, and full reports remain in `.tmp/` or `data/eval/`. Only the
+quantized ONNX model, its tokenizer, and `model-manifest.json` are versioned after beating the baseline,
+rebuilding the corpus, and passing the end-to-end MCP gate.
 
-1. **Query pairs**: pregunta comunitaria → documentos/chunks IBM i recuperados correctamente.
-2. **Hard negatives**: pregunta → documentos parecidos pero incorrectos, para enseñar al modelo a no confundirse.
-3. **Reranking contrastivo**: pregunta → pasaje directo frente a pasajes temáticamente cercanos pero insuficientes.
+## Future neural improvement lines
 
-No se mantienen clases de intención, diccionarios de anclas ni reglas por comando en runtime. El
-entrenamiento futuro debe mejorar el espacio semántico y el reranking sin reintroducir matching
-literal disfrazado de inteligencia.
+The consolidated dataset can feed these work lines:
 
-Antes de usar cualquier fuente para fine-tuning distribuible:
+1. **Query pairs**: community question → correctly retrieved IBM i documents/chunks.
+2. **Hard negatives**: question → similar but wrong documents, to teach the model not to confuse them.
+3. **Contrastive reranking**: question → direct passage vs thematically close but insufficient passages.
 
-- confirmar licencia o permiso;
-- guardar evidencia del permiso;
-- marcar `redistributable: true` solo cuando corresponda;
-- evitar subir contenido completo de fuentes `unknown` al repo o npm.
+No intent classes, anchor dictionaries, or per-command rules are maintained at runtime. Future
+training must improve semantic space and reranking without reintroducing literal matching
+disguised as intelligence.
 
-## Política de commits
+Before using any source for distributable fine-tuning:
 
-Sí se versiona:
+- confirm license or permission;
+- keep evidence of permission;
+- mark `redistributable: true` only when appropriate;
+- avoid uploading full content from `unknown` sources to the repo or npm.
 
-- registry de fuentes;
-- fixtures pequeños/curados ya existentes;
-- scripts de extracción/evaluación;
-- documentación del flujo.
+## Commit policy
 
-No se versiona:
+Versioned:
+
+- source registry;
+- small/curated fixtures that already exist;
+- extraction/evaluation scripts;
+- flow documentation.
+
+Not versioned:
 
 - `data/eval/`;
-- reportes locales generados;
-- dumps completos de fuentes sin permiso;
-- PDFs externos;
-- credenciales, cookies o bypasses anti-bot.
+- locally generated reports;
+- full dumps from sources without permission;
+- external PDFs;
+- credentials, cookies, or anti-bot bypasses.

@@ -30,7 +30,7 @@ export function foldForSearch(value: string): string {
 export function extractDocumentContent(html: string): ExtractedDocumentContent {
   const $ = load(html);
 
-  // Elimina scripts/estilos/navegación para que el modelo reciba contenido documental, no UI de Eclipse Help.
+  // Remove scripts/styles/navigation so the model receives documentary content, not Eclipse Help UI.
   $("script, style, noscript, iframe, frame, nav").remove();
 
   const title = firstNonBlank(
@@ -58,9 +58,9 @@ export function extractDocumentContent(html: string): ExtractedDocumentContent {
 function normalizeBodyText($: ReturnType<typeof load>): string {
   const root = ($("body").length ? $("body") : $("html")) as any;
 
-  // Mantener estructura semántica antes de pedir texto plano a Cheerio. IBM Docs
-  // usa tablas y bloques pre/code para sintaxis de comandos, parámetros y
-  // ejemplos; si los aplastamos a un párrafo, el motor semántico y los agentes pierden contexto.
+  // Preserve semantic structure before asking Cheerio for plain text. IBM Docs
+  // uses tables and pre/code blocks for command syntax, parameters, and
+  // examples; flattening them into one paragraph loses context for semantic search and agents.
   root.find("br").replaceWith("\n");
   root.find("h1,h2,h3,h4,h5,h6").each((_: number, el: any) => {
     const text = collapseWhitespace($(el).text());

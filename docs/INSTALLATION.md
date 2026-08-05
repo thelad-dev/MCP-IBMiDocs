@@ -1,78 +1,80 @@
-# Instalación y operación
+# Installation and operation
 
-Guía práctica para instalar, actualizar, configurar y eliminar MCP IBM i Docs.
+Language: **English** | [Deutsch](de/INSTALLATION.md)
 
-Requiere Node.js 22 LTS o 24 LTS (`^22.0.0 || ^24.0.0`); ambas líneas se validan en CI.
+Practical guide to install, update, configure, and remove MCP IBM i Docs.
 
-## Paquete npm
+Requires Node.js 22 LTS or 24 LTS (`^22.0.0 || ^24.0.0`); both lines are validated in CI.
 
-El runtime público está en:
+## npm package
 
-```powershell
+The public runtime is at:
+
+```bash
 npm install -g @ckirsch94/ibmi-docs-mcp@latest
 ```
 
-Esto instala dos binarios y prepara los activos locales de la versión publicada:
+This installs two binaries and prepares local assets for the published version:
 
-- `ibmi-docs`: CLI para diagnóstico, búsqueda y validación.
-- `ibmi-docs-mcp`: servidor MCP por stdio.
-- `~/.ibmi-docs/pack`: corpus documental local con `manifest.json`, `normalized/` e `ibmi-docs.sqlite`.
+- `ibmi-docs`: CLI for diagnostics, search, and validation.
+- `ibmi-docs-mcp`: MCP server over stdio.
+- `~/.ibmi-docs/pack`: local documentary corpus with `manifest.json`, `normalized/`, and `ibmi-docs.sqlite`.
 
-Durante `postinstall` se descargan desde el release público correspondiente el data pack, el bi-encoder E5-base afinado para IBM i,
-la cabeza neuronal query→corpus y el reranker cross-encoder mMARCO MiniLM. Cada asset se valida por tamaño y SHA-256 antes de instalarse; después de instalar, las consultas funcionan en modo local-only y no requieren red.
+During `postinstall`, the Data Pack, IBM i fine-tuned E5-base bi-encoder,
+query→corpus neural head, and mMARCO MiniLM cross-encoder reranker are downloaded from the corresponding public release. Each asset is validated by size and SHA-256 before installation; after install, queries work in local-only mode and do not require network.
 
-Los archives verificados quedan en `~/.ibmi-docs-mcp/downloads`. Para un mirror corporativo configura `IBMI_DOCS_RUNTIME_ASSET_BASE_URL`; para una caché previamente aprovisionada configura `IBMI_DOCS_DOWNLOAD_CACHE`.
+Verified archives are stored in `~/.ibmi-docs-mcp/downloads`. For a corporate mirror configure `IBMI_DOCS_RUNTIME_ASSET_BASE_URL`; for a pre-provisioned cache configure `IBMI_DOCS_DOWNLOAD_CACHE`.
 
-El banco de preguntas usado durante desarrollo no se instala ni se consulta en runtime. Solo viajan
-los pesos ONNX cuantizados resultantes del fine-tuning y el corpus documental oficial.
+The question bank used during development is not installed or queried at runtime. Only the
+quantized ONNX weights resulting from fine-tuning and the official documentary corpus ship.
 
-El servidor MCP público arranca por defecto en perfil `agent`: expone una entrada principal
-(`ibmi_docs_assist`) y oculta tools avanzadas o de mantenimiento para que el agente no se distraiga
-con flujos internos. La sincronización de IBM Docs queda para operación explícita por CLI o para un
-servidor arrancado deliberadamente con perfil avanzado y `IBMI_DOCS_ALLOW_NETWORK_SYNC=1`.
+The public MCP server starts by default in `agent` profile: it exposes a main entry
+(`ibmi_docs_assist`) and hides advanced or maintenance tools so the agent is not distracted
+by internal flows. IBM Docs sync is reserved for explicit CLI operation or for a
+server deliberately started with an advanced profile and `IBMI_DOCS_ALLOW_NETWORK_SYNC=1`.
 
-## Instalación recomendada
+## Recommended installation
 
-### Windows PowerShell
+### PowerShell
 
 ```powershell
 npm install -g @ckirsch94/ibmi-docs-mcp@latest
 ibmi-docs doctor
 ibmi-docs validate-pack
-ibmi-docs assist "Explica CRTRPGMOD y cuándo conviene frente a CRTBNDRPG" --language RPGLE --ibmi-version 7.5
+ibmi-docs assist "Explain CRTRPGMOD and when it is preferable to CRTBNDRPG" --language RPGLE --ibmi-version 7.5
 ```
 
-### macOS/Linux
+### Bash
 
 ```bash
 npm install -g @ckirsch94/ibmi-docs-mcp@latest
 ibmi-docs doctor
 ibmi-docs validate-pack
-ibmi-docs assist "Explica CRTRPGMOD y cuándo conviene frente a CRTBNDRPG" --language RPGLE --ibmi-version 7.5
+ibmi-docs assist "Explain CRTRPGMOD and when it is preferable to CRTBNDRPG" --language RPGLE --ibmi-version 7.5
 ```
 
-## Instalar una versión específica
+## Install a specific version
 
-```powershell
+```bash
 npm view @ckirsch94/ibmi-docs-mcp versions
-npm install -g @ckirsch94/ibmi-docs-mcp@<version-publicada>
+npm install -g @ckirsch94/ibmi-docs-mcp@<published-version>
 ```
 
-## Configurar Codex
+## Configure Codex
 
-### Instalación npm global
+### Global npm installation
 
-Windows:
+### PowerShell
 
 ```powershell
 (Get-Command ibmi-docs-mcp.cmd).Source
 ```
 
-Ejemplo para `C:\Users\<usuario>\.codex\config.toml`:
+Example for `C:\Users\<user>\.codex\config.toml`:
 
 ```toml
 [mcp_servers.ibmi-docs]
-command = "C:/Users/<usuario>/AppData/Roaming/npm/ibmi-docs-mcp.cmd"
+command = "C:/Users/<user>/AppData/Roaming/npm/ibmi-docs-mcp.cmd"
 args = []
 startup_timeout_sec = 30.0
 tool_timeout_sec = 120.0
@@ -81,67 +83,93 @@ tool_timeout_sec = 120.0
 IBMI_DOCS_TOOL_PROFILE = "agent"
 ```
 
-macOS/Linux:
+### Bash
 
 ```bash
 command -v ibmi-docs-mcp
 ```
 
-Usa esa ruta absoluta como `command`. No declares `IBMI_DOCS_PACK_DIR` salvo que quieras usar un pack externo o corporativo distinto al instalado en `~/.ibmi-docs/pack`.
+Use that absolute path as `command`. Do not declare `IBMI_DOCS_PACK_DIR` unless you want to use an external or corporate pack different from the one installed in `~/.ibmi-docs/pack`.
 
-Alternativamente, genera el TOML usando la ruta real del servidor de la instalación actual:
+Alternatively, generate the TOML using the real server path from the current installation:
 
-```powershell
+```bash
 ibmi-docs codex-config
 ```
 
-## Perfiles de tools MCP
+## CLI locale
 
-`IBMI_DOCS_TOOL_PROFILE` controla qué herramientas ve el agente:
+Human-facing CLI and `postinstall` messages support `en` (default) and `de`. Resolution order:
 
-| Perfil | Uso recomendado | Tools visibles |
+1. `--locale en|de`
+2. `IBMI_DOCS_LOCALE=en|de`
+3. `locale` in `~/.ibmi-docs/config.json` (or the file pointed to by `IBMI_DOCS_CONFIG`)
+4. `en`
+
+```bash
+ibmi-docs --locale de doctor
+IBMI_DOCS_LOCALE=de ibmi-docs --help
+```
+
+MCP tool titles, descriptions, and schemas stay English so agents keep a stable contract. With `--locale de`, CLI `assist` answers are written in German while IBM i command names and message IDs remain English.
+
+## MCP tool profiles
+
+`IBMI_DOCS_TOOL_PROFILE` controls which tools the agent sees:
+
+| Profile | Recommended use | Visible tools |
 | --- | --- | --- |
-| `agent` | Usuario final y agentes genéricos. Es el valor por defecto. | Solo `ibmi_docs_assist`; devuelve únicamente la respuesta final. |
-| `standard` | Agentes o clientes que sí entienden tools documentales especializadas. | `agent` + `resolve`, `answer`, `context`, `compile_guidance`, `explain_message`, `compare_versions`, `validate_code_context`. |
-| `full` | Mantenedores, debugging de recuperación semántica y auditoría manual. | Todas las tools documentales de lectura, búsqueda, recuperación, reportes y trazas. |
-| `maintainer` | Igual que `full`; reservado para operación avanzada del proyecto. | Todas las tools disponibles para mantenimiento. |
+| `agent` | End users and generic agents. Default value. | Only `ibmi_docs_assist`; returns only the final answer. |
+| `standard` | Agents or clients that understand specialized documentary tools. | `agent` + `resolve`, `answer`, `context`, `compile_guidance`, `explain_message`, `compare_versions`, `validate_code_context`. |
+| `full` | Maintainers, semantic retrieval debugging, and manual audit. | All documentary read, search, retrieval, report, and trace tools. |
+| `maintainer` | Same as `full`; reserved for advanced project operation. | All tools available for maintenance. |
 
-Recomendación: deja `agent` para uso diario. Si activas `full`, el agente vuelve a ver herramientas
-de bajo nivel como `ibmi_docs_search`, `ibmi_docs_read` e `ibmi_docs_sections`; eso es útil para
-debugging, pero puede empeorar la experiencia de agentes que no conocen la arquitectura del MCP.
+Recommendation: leave `agent` for daily use. If you enable `full`, the agent sees low-level tools
+again such as `ibmi_docs_search`, `ibmi_docs_read`, and `ibmi_docs_sections`; that is useful for
+debugging but can worsen the experience for agents that do not know the MCP architecture.
 
-### Instalación desde fuente
+### Source checkout installation
 
-Si trabajas desde el repo, también puedes generar un bloque TOML:
+If you work from the repo, you can also generate a TOML block:
+
+### PowerShell
 
 ```powershell
 node dist/src/cli.js codex-config --pack D:\MCP-IBMiDocs\data\pack --server D:\MCP-IBMiDocs\dist\src\server.js --cwd D:\MCP-IBMiDocs
 ```
 
-## Actualizar
+### Bash
 
-### Migrar desde 1.x a 2.0
+```bash
+node dist/src/cli.js codex-config --pack ~/Workspaces/MCP-IBMiDocs/data/pack --server ~/Workspaces/MCP-IBMiDocs/dist/src/server.js --cwd ~/Workspaces/MCP-IBMiDocs
+```
 
-La tool normal `ibmi_docs_assist` conserva su nombre, por lo que una configuración MCP en perfil
-`agent` no necesita cambios. La ruptura afecta únicamente a integraciones TypeScript que importaban
-`CorpusRepository`: reemplaza `searchSmart()` por `await search()` y `assistSmart()` o los stubs
-síncronos por `await assist()`. Los parámetros sin efecto `audience`, `includeExamples`,
-`includeCompileCommands` y `strictCategory` fueron eliminados.
+## Update
 
-### Instalación npm completa
+### Migrate from 1.x to 2.0
 
-```powershell
+The normal tool `ibmi_docs_assist` keeps its name, so an MCP configuration in `agent` profile
+does not need changes. The breaking change affects only TypeScript integrations that imported
+`CorpusRepository`: replace `searchSmart()` with `await search()` and `assistSmart()` or synchronous
+stubs with `await assist()`. Ineffective parameters `audience`, `includeExamples`,
+`includeCompileCommands`, and `strictCategory` were removed.
+
+### Full npm installation
+
+```bash
 npm outdated -g @ckirsch94/ibmi-docs-mcp
 npm install -g @ckirsch94/ibmi-docs-mcp@latest
 ibmi-docs --version
 ibmi-docs doctor
 ```
 
-Actualizar npm cambia el servidor/CLI y ejecuta nuevamente el instalador de assets. Los archivos descargados se reutilizan si tamaño y SHA-256 coinciden; una versión nueva instala atómicamente su data pack y prepara los modelos locales de embeddings y reranking.
+Updating npm changes the server/CLI and runs the asset installer again. Downloaded files are reused if size and SHA-256 match; a new version atomically installs its Data Pack and prepares local embedding and reranking models.
 
-> `ibmi-docs --version` muestra la versión del CLI. Para filtrar documentación por release IBM i usa `--ibmi-version` o `--release`, por ejemplo `ibmi-docs search "CRTRPGMOD" --ibmi-version 7.6`.
+> `ibmi-docs --version` shows the CLI version. To filter documentation by IBM i release use `--ibmi-version` or `--release`, for example `ibmi-docs search "CRTRPGMOD" --ibmi-version 7.6`.
 
-### Desarrollo desde repo clonado
+### Development from cloned repo
+
+### PowerShell
 
 ```powershell
 cd D:\MCP-IBMiDocs
@@ -154,76 +182,130 @@ npm run smoke
 node dist/src/cli.js doctor
 ```
 
-Este flujo es solo para colaboradores que trabajan desde código fuente. Si tienes cambios locales, haz commit o `git stash` antes de `git pull`.
+### Bash
 
-### Data pack externo copiado a otra carpeta
+```bash
+cd ~/Workspaces/MCP-IBMiDocs
+git status --short
+git pull --ff-only
+npm ci
+npm run build
+npm run pack:validate
+npm run smoke
+node dist/src/cli.js doctor
+```
+
+This flow is only for contributors working from source. If you have local changes, commit or `git stash` before `git pull`.
+
+### External Data Pack copied to another folder
+
+### PowerShell
 
 ```powershell
 cd D:\MCP-IBMiDocs
 npm run pack:archive -- data/pack dist/ibmi-docs-pack.tgz
-node dist/src/cli.js pack install --from D:\MCP-IBMiDocs\dist\ibmi-docs-pack.tgz --out <ruta-del-pack-en-uso>
-node dist/src/cli.js validate-pack --pack <ruta-del-pack-en-uso>
+node dist/src/cli.js pack install --from D:\MCP-IBMiDocs\dist\ibmi-docs-pack.tgz --out <path-to-pack-in-use>
+node dist/src/cli.js validate-pack --pack <path-to-pack-in-use>
 ```
 
-### Data pack desde una URL corporativa autorizada
+### Bash
 
-La instalación npm ya administra automáticamente el asset oficial declarado en `runtime-assets.json`. Para un pack corporativo distinto puedes definir una URL autorizada:
-
-El manifiesto puede reutilizar assets inmutables de una release anterior cuando sus hashes siguen
-siendo compatibles con el runtime nuevo. `postinstall` valida el archivo descargado, el SQLite y el
-hash agregado de todos los textos normalizados. Si detecta un pack local incompleto o alterado, lo
-reemplaza atómicamente en vez de conservarlo.
-
-```powershell
-$env:IBMI_DOCS_PACK_LATEST_URL = 'https://tu-host/ibmi-docs-pack.tgz'
-ibmi-docs pack update --out <ruta-del-pack-en-uso>
-ibmi-docs pack verify --pack <ruta-del-pack-en-uso>
+```bash
+cd ~/Workspaces/MCP-IBMiDocs
+npm run pack:archive -- data/pack dist/ibmi-docs-pack.tgz
+node dist/src/cli.js pack install --from ~/Workspaces/MCP-IBMiDocs/dist/ibmi-docs-pack.tgz --out <path-to-pack-in-use>
+node dist/src/cli.js validate-pack --pack <path-to-pack-in-use>
 ```
 
-Si tu organización distribuye snapshots propios, también puedes usar el flujo local con `pack archive` + `pack install --from`.
+### Data Pack from an authorized corporate URL
 
-## Desinstalar
+npm installation already manages the official asset declared in `runtime-assets.json` automatically. For a different corporate pack you can define an authorized URL:
 
-### Paquete npm
+The manifest may reuse immutable assets from a previous release when their hashes remain
+compatible with the new runtime. `postinstall` validates the downloaded file, SQLite, and the
+aggregate hash of all normalized texts. If it detects an incomplete or altered local pack, it
+replaces it atomically instead of keeping it.
 
-1. Quita el bloque `mcp_servers.ibmi-docs` de tu cliente MCP.
-2. Desinstala el paquete global:
+### PowerShell
 
 ```powershell
+$env:IBMI_DOCS_PACK_LATEST_URL = 'https://your-host/ibmi-docs-pack.tgz'
+ibmi-docs pack update --out <path-to-pack-in-use>
+ibmi-docs pack verify --pack <path-to-pack-in-use>
+```
+
+### Bash
+
+```bash
+export IBMI_DOCS_PACK_LATEST_URL='https://your-host/ibmi-docs-pack.tgz'
+ibmi-docs pack update --out <path-to-pack-in-use>
+ibmi-docs pack verify --pack <path-to-pack-in-use>
+```
+
+If your organization distributes its own snapshots, you can also use the local flow with `pack archive` + `pack install --from`.
+
+## Uninstall
+
+### npm package
+
+1. Remove the `mcp_servers.ibmi-docs` block from your MCP client.
+2. Uninstall the global package:
+
+```bash
 npm uninstall -g @ckirsch94/ibmi-docs-mcp
 ```
 
-3. Verifica:
+3. Verify:
+
+### PowerShell
 
 ```powershell
 Get-Command ibmi-docs -ErrorAction SilentlyContinue
 Get-Command ibmi-docs-mcp -ErrorAction SilentlyContinue
 ```
 
-macOS/Linux:
+### Bash
 
 ```bash
 command -v ibmi-docs || true
 command -v ibmi-docs-mcp || true
 ```
 
-El corpus, los modelos y los archives descargados se conservan para no destruir datos offline al quitar el binario. Si también quieres eliminarlos:
+The corpus, models, and downloaded archives are kept so uninstalling the binary does not destroy offline data. If you also want to remove them:
+
+### PowerShell
 
 ```powershell
 Remove-Item -Recurse -Force "$HOME\.ibmi-docs", "$HOME\.ibmi-docs-mcp"
 ```
 
-### Data pack externo o repo local
+### Bash
 
-Solo si ya no lo necesitas:
+```bash
+rm -rf "$HOME/.ibmi-docs" "$HOME/.ibmi-docs-mcp"
+```
+
+### External Data Pack or local repo
+
+Only if you no longer need it:
+
+### PowerShell
 
 ```powershell
 Remove-Item -LiteralPath 'D:\MCP-IBMiDocs' -Recurse -Force
 ```
 
-No borres el data pack si lo compartes con otra instalación o quieres conservar el corpus offline.
+### Bash
 
-## Desarrollo desde fuente
+```bash
+rm -rf ~/Workspaces/MCP-IBMiDocs
+```
+
+Do not delete the Data Pack if you share it with another installation or want to keep the offline corpus.
+
+## Development from source
+
+### PowerShell
 
 ```powershell
 git clone https://github.com/h0w4r/MCP-IBMiDocs.git D:\MCP-IBMiDocs
@@ -236,18 +318,33 @@ npm run smoke
 node dist/src/cli.js doctor
 ```
 
-## Mantenimiento del corpus
+### Bash
 
-Estos comandos son para mantenedores del proyecto o para usuarios avanzados que construyen su propio
-data pack. No son parte del flujo normal de un agente MCP:
+```bash
+git clone https://github.com/h0w4r/MCP-IBMiDocs.git ~/Workspaces/MCP-IBMiDocs
+cd ~/Workspaces/MCP-IBMiDocs
+npm ci
+npm run build
+npm run test
+npm run pack:validate
+npm run smoke
+node dist/src/cli.js doctor
+```
 
-```powershell
+## Corpus maintenance
+
+These commands are for project maintainers or advanced users building their own
+Data Pack. They are not part of the normal MCP agent flow:
+
+```bash
 node dist/src/cli.js sync-ibm --out data/ibm-docs-cache
 node dist/src/cli.js build-pack --input data --out data/pack
 node dist/src/cli.js pack archive --pack data/pack --out dist/ibmi-docs-pack.tgz
 ```
 
-Si realmente necesitas exponer sincronización como tool MCP, arranca el servidor con:
+If you truly need to expose sync as an MCP tool, start the server with:
+
+### PowerShell
 
 ```powershell
 $env:IBMI_DOCS_TOOL_PROFILE = 'full'
@@ -255,18 +352,26 @@ $env:IBMI_DOCS_ALLOW_NETWORK_SYNC = '1'
 ibmi-docs-mcp
 ```
 
-Sin ambas variables, `ibmi_docs_sync` no existe para el agente. Esto evita que un cliente confunda
-una acción de mantenimiento con una consulta documental normal.
+### Bash
 
-## Comandos útiles
+```bash
+export IBMI_DOCS_TOOL_PROFILE=full
+export IBMI_DOCS_ALLOW_NETWORK_SYNC=1
+ibmi-docs-mcp
+```
 
-```powershell
+Without both variables, `ibmi_docs_sync` does not exist for the agent. This prevents a client from confusing
+a maintenance action with a normal documentary query.
+
+## Useful commands
+
+```bash
 ibmi-docs doctor
 ibmi-docs diagnostics
-ibmi-docs assist "Corregir CLLE con RTVJOBA y MONMSG; necesito pasos y validación" --language CLLE --ibmi-version 7.5 --depth deep
-ibmi-docs resolve "Explica SND-MSG con %MSG y %TARGET" --language RPGLE --ibmi-version 7.6
-ibmi-docs resolve "Diagnostica RNF5393 en una compilación RPGLE" --language RPGLE
-ibmi-docs resolve "Compara CRTRPGMOD entre IBM i 7.3 y 7.6"
+ibmi-docs assist "Fix CLLE with RTVJOBA and MONMSG; I need steps and validation" --language CLLE --ibmi-version 7.5 --depth deep
+ibmi-docs resolve "Explain SND-MSG with %MSG and %TARGET" --language RPGLE --ibmi-version 7.6
+ibmi-docs resolve "Diagnose RNF5393 in an RPGLE compile" --language RPGLE
+ibmi-docs resolve "Compare CRTRPGMOD between IBM i 7.3 and 7.6"
 ibmi-docs search "DDS UNIQUE physical logical file" --category dds --limit 3
 ibmi-docs report-query "SND-MSG Send a Message to the Joblog" --category ile-rpg --expected-title "SND-MSG" --out snd-msg-ranking.md
 ibmi-docs validate-pack

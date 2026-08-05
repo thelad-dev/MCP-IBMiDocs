@@ -1,7 +1,7 @@
-"""Fine-tuning reproducible del bi-encoder semántico IBM i Docs.
+"""Reproducible fine-tuning of the IBM i Docs semantic bi-encoder.
 
-El dataset global de evaluación se reserva por completo: sus IDs y firmas
-normalizadas se excluyen del entrenamiento antes de construir los lotes.
+The global evaluation dataset is fully reserved: its IDs and normalized
+signatures are excluded from training before building batches.
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ PASSAGE_PREFIX = "passage: "
 
 @dataclass(frozen=True)
 class QaCase:
-    """Par pregunta/respuesta mínimo usado por el entrenamiento y el holdout."""
+    """Minimal question/answer pair used by training and holdout."""
 
     case_id: str
     question: str
@@ -48,7 +48,7 @@ class QaCase:
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Fine-tuning completo del Transformer E5 para IBM i Docs")
+    parser = argparse.ArgumentParser(description="Full E5 Transformer fine-tuning for IBM i Docs")
     parser.add_argument(
         "--dataset",
         type=Path,
@@ -63,7 +63,7 @@ def parse_args() -> argparse.Namespace:
         "--feedback",
         type=Path,
         default=ROOT / "data/training/neural-feedback-v1.json",
-        help="Casos de feedback real usados solo durante el entrenamiento.",
+        help="Real feedback cases used only during training.",
     )
     parser.add_argument("--base-model", default="intfloat/multilingual-e5-small")
     parser.add_argument("--output", type=Path, default=ROOT / ".tmp/embedding-finetune")
@@ -89,12 +89,12 @@ def main() -> None:
     holdout = deduplicate_cases(to_usable_cases(raw_holdout, require_answered=False), unique_questions=True)
     if len(holdout) <= args.validation_cases:
         raise ValueError(
-            f"El holdout solo contiene {len(holdout)} casos utilizables; "
-            f"se requieren más de {args.validation_cases}."
+            f"Holdout contains only {len(holdout)} usable cases; "
+            f"more than {args.validation_cases} are required."
         )
 
-    # La exclusión usa ID, pregunta y par pregunta/respuesta. Es una defensa
-    # contra contaminación del benchmark, no una primitiva de búsqueda runtime.
+    # Exclusion uses ID, question, and question/answer pair. This defends
+    # against benchmark contamination, not a runtime search primitive.
     holdout_ids = {case.case_id for case in holdout}
     holdout_questions = {fold(case.question) for case in holdout}
     holdout_pairs = {pair_signature(case) for case in holdout}
@@ -105,14 +105,14 @@ def main() -> None:
         and fold(case.question) not in holdout_questions
         and pair_signature(case) not in holdout_pairs
     ]
-    # Una pregunta puede tener varias respuestas conceptualmente válidas. Se
-    # conservan como positivos distintos; NO_DUPLICATES impide que coincidan en
-    # el mismo lote y se conviertan accidentalmente en negativos entre sí.
+    # One question may have several conceptually valid answers. They are
+    # kept as distinct positives; NO_DUPLICATES prevents them from landing in
+    # the same batch and accidentally becoming negatives to each other.
     train_candidates = deduplicate_cases(train_candidates, unique_questions=False)
     random.Random(args.seed).shuffle(train_candidates)
     qa_train = train_candidates[: args.max_train_cases]
     if len(qa_train) < min(5_000, args.max_train_cases):
-        raise ValueError(f"Solo quedaron {len(qa_train)} pares QA de entrenamiento de calidad.")
+        raise ValueError(f"Only {len(qa_train)} quality QA training pairs remained.")
     feedback_train = []
     if args.feedback.exists():
         feedback_train = [
@@ -126,7 +126,7 @@ def main() -> None:
     random.Random(args.seed + 1).shuffle(corpus_train)
     corpus_train = corpus_train[: args.max_corpus_cases]
     train = deduplicate_cases([*qa_train, *corpus_train], unique_questions=False)
-    # La repetición pondera feedback escaso dentro de un replay amplio. Sigue
+    # Repetition weights sparse feedback within a broad replay. It still
     # siendo aprendizaje de pesos del Transformer; no crea aliases ni reglas
     # que puedan consultarse en runtime.
     for repetition in range(max(1, args.feedback_repetitions)):
@@ -211,13 +211,13 @@ def main() -> None:
         output_path=str(args.output / "tuned-validation"),
     )
 
-    # El conjunto de prueba se abre una sola vez, después de que validación ha
-    # seleccionado el checkpoint. Sus métricas no participan en entrenamiento.
+    # The test set is opened once, after validation has
+    # selected the checkpoint. Its metrics do not participate in training.
     test_evaluator = build_evaluator(test, "blind_test", args.batch_size)
     tuned_test_metrics = test_evaluator(trainer.model, output_path=str(args.output / "tuned-test"))
 
-    # La línea base del test se calcula al final únicamente para cuantificar la
-    # mejora; tampoco puede influir en la elección del modelo ya terminada.
+    # The test baseline is computed at the end only to quantify
+    # improvement; it cannot influence the already finished model choice either.
     base_model = SentenceTransformer(args.base_model, device=trainer.model.device)
     base_model.max_seq_length = 512
     base_test_metrics = test_evaluator(base_model, output_path=str(args.output / "base-test"))
@@ -245,14 +245,14 @@ def main() -> None:
         "testCount": len(test),
         "trainSourceCounts": dict(Counter(case.source_id for case in train).most_common()),
         "holdoutPolicy": (
-            "El fixture global completo se excluye del entrenamiento por ID, firma de pregunta "
-            "y firma pregunta/respuesta; validación selecciona el checkpoint y test se abre al final."
+            "The full global fixture is excluded from training by ID, question signature "
+            "and question/answer signature; validation selects the checkpoint and test opens at the end."
         ),
         "corpusAdaptation": (
-            "Títulos y secciones del corpus oficial se usan como positivos documentales; "
-            "no se incorporan respuestas del fixture global."
+            "Official corpus titles and sections are used as documentary positives; "
+            "global fixture answers are not incorporated."
         ),
-        "loss": "MultipleNegativesRankingLoss simétrica query_to_doc + doc_to_query",
+        "loss": "Symmetric MultipleNegativesRankingLoss query_to_doc + doc_to_query",
         "primaryValidationMetric": primary_metric,
         "baseValidationMetrics": base_validation_metrics,
         "tunedValidationMetrics": tuned_validation_metrics,
@@ -270,7 +270,7 @@ def main() -> None:
 
 
 def configure_reproducibility(seed: int) -> None:
-    """Fija la repetibilidad del experimento sin activar matching literal."""
+    """Fix experiment reproducibility without enabling literal matching."""
 
     random.seed(seed)
     torch.manual_seed(seed)
@@ -283,15 +283,15 @@ def configure_reproducibility(seed: int) -> None:
 def read_json_array(source: Path) -> list[dict[str, Any]]:
     payload = json.loads(source.read_text(encoding="utf-8"))
     if not isinstance(payload, list):
-        raise TypeError(f"{source} no contiene un arreglo JSON.")
+        raise TypeError(f"{source} does not contain a JSON array.")
     return payload
 
 
 def load_corpus_training_cases(pack_dir: Path) -> list[QaCase]:
-    """Convierte títulos y secciones reales del pack en pares de adaptación."""
+    """Convert real pack titles and sections into adaptation pairs."""
     database = pack_dir / "ibmi-docs.sqlite"
     if not database.exists():
-        raise FileNotFoundError(f"No existe el SQLite del corpus para adaptación: {database}")
+        raise FileNotFoundError(f"Corpus SQLite for adaptation not found: {database}")
     connection = sqlite3.connect(f"file:{database.resolve().as_posix()}?mode=ro", uri=True)
     try:
         rows = connection.execute(
@@ -335,8 +335,8 @@ def to_usable_cases(records: list[dict[str, Any]], *, require_answered: bool) ->
         answer = clean_text(record.get("expectedAnswerSummary"))
         if len(question) < 8 or len(answer) < 24:
             continue
-        # Se descartan extracciones que todavía son otra pregunta o una llamada
-        # editorial, no una respuesta. Esto evita enseñar ruido al Transformer.
+        # Drop extractions that are still another question or an editorial
+        # callout, not an answer. This avoids teaching noise to the Transformer.
         if require_answered and looks_like_unanswered_prompt(answer):
             continue
         cases.append(
@@ -392,7 +392,7 @@ def build_evaluator(cases: list[QaCase], name: str, batch_size: int) -> Informat
 def select_mrr_metric(metrics: dict[str, float]) -> str:
     candidates = [key for key in metrics if key.endswith("cosine_mrr@10")]
     if len(candidates) != 1:
-        raise ValueError(f"No se pudo identificar una única métrica MRR@10: {sorted(metrics)}")
+        raise ValueError(f"Could not identify a single MRR@10 metric: {sorted(metrics)}")
     return candidates[0]
 
 

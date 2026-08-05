@@ -30,10 +30,10 @@ export function appendTraceEvent(file: string, event: TraceInputEvent): void {
     rotateTraceIfNeeded(file, traceMaxBytes());
     fs.appendFileSync(file, `${JSON.stringify(redactTraceEvent(event))}\n`, "utf8");
   } catch (error) {
-    // La traza es diagnóstica y opcional: nunca debe romper una consulta documental.
-    // Si el operador necesita diagnóstico del trace store, puede activar debug explícito.
+    // Tracing is diagnostic and optional: it must never break a documentation query.
+    // If the operator needs trace store diagnostics, they can enable explicit debug.
     if (/^(1|true|yes|on)$/i.test(process.env.IBMI_DOCS_TRACE_DEBUG ?? "")) {
-      console.error(`[ibmi-docs trace] No se pudo escribir ${file}:`, error);
+      console.error(`[ibmi-docs trace] Could not write ${file}:`, error);
     }
   }
 }
@@ -134,11 +134,11 @@ function redactTraceEvent(event: TraceInputEvent): TraceEvent {
 
 function redactTraceText(value: string): string {
   const oneLine = value
-    .replace(/-----BEGIN [^-\r\n]*PRIVATE KEY-----[\s\S]*?-----END [^-\r\n]*PRIVATE KEY-----/gi, "[CLAVE PRIVADA REDACTADA]")
-    .replace(/\bAuthorization\s*:\s*(?:Bearer|Basic)\s+[^\s,;]+/gi, "Authorization: [REDACTADO]")
-    .replace(/(["']?(?:password|passwd|pwd|token|secret|api[_-]?key)["']?\s*:\s*)["'][^"']*["']/gi, "$1\"[REDACTADO]\"")
-    .replace(/\b(password|passwd|pwd|token|secret|api[_-]?key)\s*[:=]\s*[^\s,;]+/gi, "$1=[REDACTADO]")
-    .replace(/\b(password|passwd|pwd|token|secret|api[_-]?key)\s*\(\s*(["'])[^"']*\2\s*\)/gi, "$1([REDACTADO])")
+    .replace(/-----BEGIN [^-\r\n]*PRIVATE KEY-----[\s\S]*?-----END [^-\r\n]*PRIVATE KEY-----/gi, "[REDACTED PRIVATE KEY]")
+    .replace(/\bAuthorization\s*:\s*(?:Bearer|Basic)\s+[^\s,;]+/gi, "Authorization: [REDACTED]")
+    .replace(/(["']?(?:password|passwd|pwd|token|secret|api[_-]?key)["']?\s*:\s*)["'][^"']*["']/gi, "$1\"[REDACTED]\"")
+    .replace(/\b(password|passwd|pwd|token|secret|api[_-]?key)\s*[:=]\s*[^\s,;]+/gi, "$1=[REDACTED]")
+    .replace(/\b(password|passwd|pwd|token|secret|api[_-]?key)\s*\(\s*(["'])[^"']*\2\s*\)/gi, "$1([REDACTED])")
     .replace(/\s+/g, " ")
     .trim();
   return oneLine.length <= 180 ? oneLine : `${oneLine.slice(0, 180)}…`;
@@ -156,7 +156,7 @@ function readTraceEvents(file: string, limit = 500): TraceReadResult {
     try {
       events.push(JSON.parse(line) as TraceEvent);
     } catch {
-      // Ignorar líneas corruptas o truncadas; el reporte debe seguir siendo útil.
+      // Ignore corrupt or truncated lines; the report should remain useful.
       corruptLines += 1;
     }
   }

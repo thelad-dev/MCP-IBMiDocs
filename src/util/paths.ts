@@ -25,25 +25,25 @@ export function missingPackFiles(dir: string): string[] {
 }
 
 /**
- * Resuelve una ruta declarada por un manifest garantizando que no escape
- * del directorio base. Protege validación, instalación y lecturas del pack.
+ * Resolves a manifest-declared path ensuring it cannot escape the base
+ * directory. Protects pack validation, installation, and reads.
  */
 export function resolveContainedPath(root: string, relativePath: string): string {
   const resolvedRoot = path.resolve(root);
   const resolvedPath = path.resolve(resolvedRoot, relativePath);
   const relative = path.relative(resolvedRoot, resolvedPath);
   if (relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative))) return resolvedPath;
-  throw new Error(`Ruta fuera del directorio permitido: ${relativePath}`);
+  throw new Error(`Path outside allowed directory: ${relativePath}`);
 }
 
 /**
- * Resuelve una ruta existente y comprueba también su destino físico. La
- * segunda comprobación impide que un enlace simbólico o junction dentro del
- * pack apunte fuera de su raíz aunque la ruta textual parezca válida.
+ * Resolves an existing path and also checks its physical target. The second
+ * check prevents a symlink or junction inside the pack from pointing outside
+ * its root even when the textual path looks valid.
  */
 export function resolveContainedExistingPath(root: string, relativePath: string): string {
   const candidate = resolveContainedPath(root, relativePath);
-  if (!fs.existsSync(candidate)) throw new Error(`No existe el archivo declarado: ${relativePath}`);
+  if (!fs.existsSync(candidate)) throw new Error(`Declared file does not exist: ${relativePath}`);
 
   const physicalRoot = fs.realpathSync.native(path.resolve(root));
   const physicalCandidate = fs.realpathSync.native(candidate);
@@ -51,11 +51,11 @@ export function resolveContainedExistingPath(root: string, relativePath: string)
   if (physicalRelative === "" || (!physicalRelative.startsWith("..") && !path.isAbsolute(physicalRelative))) {
     const stat = fs.statSync(physicalCandidate);
     if (!stat.isFile()) {
-      throw new Error(`La ruta declarada no es un archivo regular: ${relativePath}`);
+      throw new Error(`Declared path is not a regular file: ${relativePath}`);
     }
     return physicalCandidate;
   }
-  throw new Error(`La ruta resuelve fuera del directorio permitido: ${relativePath}`);
+  throw new Error(`Resolved path escapes the allowed directory: ${relativePath}`);
 }
 
 export function resolvePackDir(moduleUrl: string, explicit?: string): PackResolution {
@@ -74,9 +74,9 @@ export function resolvePackDir(moduleUrl: string, explicit?: string): PackResolu
     checked.push(dir);
     if (hasPack(dir)) return { packDir: dir, source: candidate.source, checked };
     if (candidate.force) {
-      const origin = candidate.source === "explicit" ? "ruta explícita --pack" : "variable IBMI_DOCS_PACK_DIR";
+      const origin = candidate.source === "explicit" ? "explicit --pack path" : "IBMI_DOCS_PACK_DIR variable";
       const missing = missingPackFiles(dir);
-      throw new Error(`${origin} inválida: ${dir}. Faltan: ${missing.join(", ") || "data pack válido"}. Rutas revisadas: ${checked.join("; ")}`);
+      throw new Error(`Invalid ${origin}: ${dir}. Missing: ${missing.join(", ") || "valid data pack"}. Checked paths: ${checked.join("; ")}`);
     }
   }
   return { packDir: defaultUserPackDir(), source: "default-user", checked };

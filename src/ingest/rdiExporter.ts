@@ -93,7 +93,7 @@ export async function exportRdiHelp(options: ExportRdiOptions): Promise<CorpusMa
     schemaVersion: 1,
     corpusVersion: `rdi-bootstrap-${new Date().toISOString().slice(0, 10)}`,
     generatedAt: nowIso(),
-    description: "Snapshot exportado desde Eclipse/RDi Help local solo durante la construcción del corpus; no es una dependencia runtime.",
+    description: "Snapshot exported from local Eclipse/RDi Help during corpus build only; not a runtime dependency.",
     sources: [
       {
         id: "rdi-help-bootstrap",
@@ -104,8 +104,8 @@ export async function exportRdiHelp(options: ExportRdiOptions): Promise<CorpusMa
         documentCount: documents.length,
         failedCount: failures.length,
         notes: [
-          "Fuente temporal de desarrollo: no usar en runtime, instalación ni sync del MCP público.",
-          `TOC nodes descubiertos: ${tocNodes.length}`,
+          "Temporary development source: do not use in runtime, installation, or public MCP sync.",
+          `TOC nodes discovered: ${tocNodes.length}`,
           ...failures.slice(0, 25)
         ]
       }
@@ -174,7 +174,7 @@ function normalizeRdiTopicPath(href: string): string {
 
 function isExcludedRdiTopic(tocNode: TocNodeRecord | undefined, extracted: { title: string; breadcrumbs: string[]; text: string }, canonicalPath: string): boolean {
   const haystack = `${canonicalPath} ${tocNode?.path.join(" ") ?? ""} ${extracted.title} ${extracted.breadcrumbs.join(" ")}`.toLowerCase();
-  // Se conserva documentación de programación IBM i; se descarta UI/IDE/Eclipse genérico.
+  // Keep IBM i programming documentation; discard generic UI/IDE/Eclipse content.
   if (haystack.includes("eclipseinfo") || haystack.includes("org.eclipse")) return true;
   if (haystack.includes("install") && !haystack.includes("compiler")) return true;
   if (haystack.includes("workbench") && !haystack.includes("rpg") && !haystack.includes("ibm i")) return true;
@@ -200,7 +200,7 @@ async function fetchText(url: string): Promise<string> {
       if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, 250 * attempt));
     }
   }
-  throw new Error(`No se pudo leer ${url}: ${lastError || "sin respuesta"}`);
+  throw new Error(`Could not read ${url}: ${lastError || "no response"}`);
 }
 
 function asArray<T>(value: T | T[] | undefined): T[] {

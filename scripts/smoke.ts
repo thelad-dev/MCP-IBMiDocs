@@ -5,7 +5,7 @@ const queries = ["CRTRPGMOD", "RNF5393", "CLLE", "DDS PF", "SQLRPGLE"];
 async function main(): Promise<void> {
   const repo = new CorpusRepository(process.env.IBMI_DOCS_PACK_DIR ?? "data/pack");
   try {
-    console.log("Diagnóstico:", JSON.stringify(repo.diagnostics(), null, 2));
+    console.log("Diagnostics:", JSON.stringify(repo.diagnostics(), null, 2));
     const pack = repo.packDiagnostics();
     console.log("Pack diagnostics:", JSON.stringify(pack, null, 2));
     if (!pack.ok || !pack.vectorCoverage?.ok) process.exitCode = 1;
@@ -23,15 +23,15 @@ async function main(): Promise<void> {
 
       const fullTopic = repo.read(results[0].id);
       if (!fullTopic?.content.trim()) {
-        console.error(`No se pudo leer tópico completo para ${query}: ${results[0].id}`);
+        console.error(`Could not read full topic for ${query}: ${results[0].id}`);
         process.exitCode = 1;
       } else {
-        console.log(`  lectura_ok=${fullTopic.content.length} caracteres`);
+        console.log(`  read_ok=${fullTopic.content.length} characters`);
       }
     }
 
     const sqlRpgle = await repo.assist({
-      question: "Crear programa SQLRPGLE con embedded SQL e includes; necesito comando, parámetros y validación.",
+      question: "Create an SQLRPGLE program with embedded SQL and includes; need command, parameters, and validation.",
       language: "SQLRPGLE",
       depth: "deep",
       limit: 6
@@ -47,7 +47,7 @@ async function main(): Promise<void> {
     }
 
     const assisted = await repo.assist({
-      question: "Corregir CLLE con RTVJOBA y MONMSG; necesito pasos y validación",
+      question: "Fix CLLE with RTVJOBA and MONMSG; need steps and validation",
       language: "CLLE",
       version: "7.5",
       depth: "deep",
@@ -63,14 +63,14 @@ async function main(): Promise<void> {
     if (
       assisted.coverage.status === "thin"
       || !assisted.answer.trim()
-      || /No encontré evidencia documental suficientemente relacionada/i.test(assisted.answer)
-      || /llama ibmi_docs_read|usa ibmi_docs_sections|Siguiente paso recomendado|Para obtener la ayuda completa/i.test(JSON.stringify(assisted))
+      || /No documentary evidence/i.test(assisted.answer)
+      || /call ibmi_docs_read|use ibmi_docs_sections|Recommended next step|To obtain the full help/i.test(JSON.stringify(assisted))
     ) {
       process.exitCode = 1;
     }
 
     const resolvedSyntax = await repo.assist({
-      question: "Explica la sintaxis de SND-MSG con %MSG y %TARGET",
+      question: "Explain SND-MSG syntax with %MSG and %TARGET",
       language: "RPGLE",
       version: "7.6",
       limit: 5

@@ -25,15 +25,15 @@ const HTTP_TIMEOUT_MS = Number(process.env.IBMI_DOCS_HTTP_TIMEOUT_MS ?? 45_000);
 const HTTP_MAX_BYTES = Number(process.env.IBMI_DOCS_HTTP_MAX_BYTES ?? 25 * 1024 * 1024);
 
 /**
- * Amplía el snapshot de construcción con la ayuda pública completa de comandos.
- * El índice archivado procede del bootstrap RDi, pero todas las páginas se
- * descargan de IBM Docs público y el script nunca contacta el endpoint RDi.
+ * Extends the build snapshot with the full public command help.
+ * The archived index comes from the RDi bootstrap, but every page is
+ * downloaded from public IBM Docs and this script never contacts the RDi endpoint.
  */
 async function main(): Promise<void> {
   const options = parseArgs(process.argv.slice(2));
   const references = (await readCommandReferences(options.sourceIndex)).slice(0, options.limit);
-  if (!references.length) throw new Error(`El índice no contiene enlaces de comandos: ${options.sourceIndex}`);
-  console.error(`[IBM command bootstrap] comandos=${references.length}; versiones=${options.versions.join(",")}; concurrencia=${options.concurrency}`);
+  if (!references.length) throw new Error(`Command index contains no command links: ${options.sourceIndex}`);
+  console.error(`[IBM command bootstrap] commands=${references.length}; versions=${options.versions.join(",")}; concurrency=${options.concurrency}`);
 
   const outDir = path.resolve(options.outDir);
   const rawDir = path.join(outDir, "raw");
@@ -62,13 +62,13 @@ async function main(): Promise<void> {
         const html = await fetchWithRetry(planned.contentUrl, 3);
         const extracted = extractDocumentContent(html);
         if (extracted.text.length < 120) {
-          throw new Error(`contenido insuficiente (${extracted.text.length} caracteres)`);
+          throw new Error(`insufficient content (${extracted.text.length} characters)`);
         }
         await fs.writeFile(planned.rawPath, html, "utf8");
         await fs.writeFile(planned.normalizedPath, extracted.text, "utf8");
         downloaded += 1;
         if (downloaded % 100 === 0) {
-          console.error(`[IBM command bootstrap] descargadas=${downloaded}; reutilizadas=${reused}; fallos=${failures.length}`);
+          console.error(`[IBM command bootstrap] downloaded=${downloaded}; reused=${reused}; failures=${failures.length}`);
         }
         return toDocumentRecord(planned, reference, extracted, html, outDir);
       } catch (error) {
@@ -87,15 +87,15 @@ async function main(): Promise<void> {
   const source: SourceManifest = {
     id: sourceId,
     kind: "ibm-docs",
-    name: "IBM Docs público - referencia completa de comandos IBM i",
+    name: "Public IBM Docs - full IBM i command reference",
     baseUrl: "https://www.ibm.com/docs/en/ssw_ibm_i_76/cl/",
     exportedAt: nowIso(),
     documentCount: [...documentsByKey.values()].filter((document) => document.sourceId === sourceId).length,
     failedCount: failures.length,
     notes: [
-      `Versiones descargadas: ${options.versions.join(", ")}`,
-      `Comandos descubiertos desde el índice archivado: ${references.length}`,
-      "El endpoint RDi no se consulta: el índice archivado solo aporta las rutas y el contenido procede de IBM Docs público.",
+      `Downloaded versions: ${options.versions.join(", ")}`,
+      `Commands discovered from archived index: ${references.length}`,
+      "The RDi endpoint is not queried: the archived index only supplies paths and content comes from public IBM Docs.",
       ...failures.slice(0, 50)
     ]
   };
@@ -121,7 +121,7 @@ async function main(): Promise<void> {
     }
   };
   await fs.writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
-  console.error(`Bootstrap IBM command reference completado: ${source.documentCount} documentos; ${failures.length} fallos.`);
+  console.error(`IBM command reference bootstrap complete: ${source.documentCount} documents; ${failures.length} failures.`);
 }
 
 function parseArgs(argv: string[]): Options {
@@ -184,7 +184,7 @@ function plannedDocument(
   normalizedPath: string;
   version: string;
 } {
-  // IBM publica 7.6.0 bajo el identificador de producto ssw_ibm_i_76.
+  // IBM publishes 7.6.0 under product identifier ssw_ibm_i_76.
   const versionToken = version.split(".").slice(0, 2).join("");
   const productToken = versionToken;
   const commandKey = reference.fileName.replace(/\.html?$/i, "");
@@ -230,9 +230,9 @@ function toDocumentRecord(
 }
 
 function documentKey(document: DocumentRecord): string {
-  // Solo la referencia de comandos tiene una clave natural version+archivo.
-  // Los tópicos normales de IBM Docs suelen compartir pathname y distinguirse
-  // por ?topic=..., por lo que reducirlos al basename colapsaría documentos.
+  // Only the command reference has a natural version+file key.
+  // Normal IBM Docs topics usually share a pathname and differ
+  // by ?topic=..., so reducing them to basename would collapse documents.
   if (document.sourceId === "ibm-docs-public-command-reference") {
     const fileName = path.basename(new URL(document.canonicalUrl, "https://www.ibm.com").pathname).toLocaleLowerCase();
     return `${document.version}|${fileName}`;
@@ -260,7 +260,7 @@ async function readManifest(manifestPath: string): Promise<CorpusManifest> {
       schemaVersion: 1,
       corpusVersion: `ibm-docs-${new Date().toISOString().slice(0, 10)}`,
       generatedAt: nowIso(),
-      description: "Snapshot complementario desde IBM Docs público para IBM i.",
+      description: "Supplementary snapshot from public IBM Docs for IBM i.",
       sources: [],
       documents: [],
       coverage: {}
@@ -282,7 +282,7 @@ async function fetchWithRetry(url: string, attempts: number): Promise<string> {
       if (attempt < attempts) await new Promise((resolve) => setTimeout(resolve, 300 * attempt));
     }
   }
-  throw new Error(lastError || "sin respuesta");
+  throw new Error(lastError || "no response");
 }
 
 function clamp(value: number, min: number, max: number, fallback: number): number {

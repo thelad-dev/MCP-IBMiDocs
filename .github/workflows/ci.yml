@@ -56,7 +56,7 @@ jobs:
           $matches = Select-String -Path src/**/*.ts,README.md,NOTICE.md -Pattern '127\.0\.0\.1:52070|localhost:52070' -ErrorAction SilentlyContinue
           if ($matches) {
             $matches | Format-Table -AutoSize
-            throw 'Runtime/docs públicos no deben depender del endpoint temporal RDi.'
+            throw 'Public runtime/docs must not depend on the temporary RDi endpoint.'
           }
 
       - name: Verify npm package runtime payload
@@ -72,7 +72,7 @@ jobs:
           )
           foreach ($file in $required) {
             if ($packed -notcontains $file) {
-              throw "Falta archivo runtime requerido en npm pack: $file"
+              throw "Missing required runtime file in npm pack: $file"
             }
           }
           $forbiddenPrefixes = @(
@@ -87,11 +87,11 @@ jobs:
             $matches = $packed | Where-Object { $_.StartsWith($prefix) }
             if ($matches) {
               $matches | Select-Object -First 20 | Format-Table -AutoSize
-              throw "El paquete npm incluye artefactos internos no publicables: $prefix"
+              throw "npm package includes non-publishable internal artifacts: $prefix"
             }
           }
           if ($json[0].size -gt 50MB) {
-            throw "El paquete npm volvió a incluir activos pesados: $($json[0].size) bytes"
+            throw "npm package again includes heavy assets: $($json[0].size) bytes"
           }
 
       - name: Create release assets

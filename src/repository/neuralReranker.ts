@@ -146,9 +146,9 @@ export async function rerankPassages(
   const dtype = options.dtype ?? configuredRerankerDtype();
   const cacheDir = options.cacheDir ?? defaultModelCacheDir();
   const localOnly = options.localOnly ?? true;
-  // El modelo MiniLM admite hasta 512 tokens. Las páginas IBM i suelen situar
-  // restricciones críticas después de la introducción y los metadatos; cortar
-  // a 256 hacía invisibles frases como "read-only" aun estando en el pasaje.
+  // MiniLM supports up to 512 tokens. IBM i pages often place critical
+  // restrictions after the introduction and metadata; cutting at 256 hid phrases
+  // like "read-only" even when present in the passage.
   const maxLength = Math.max(64, Math.min(512, Math.trunc(options.maxLength ?? 128)));
   const { tokenizer, model } = await loadReranker({ modelId, dtype, cacheDir, localOnly });
   const questions = cleanPassages.map(() => cleanQuestion);
@@ -175,9 +175,9 @@ export async function rerankPassages(
 }
 
 function renderRerankerPassage(passage: NeuralRerankInput): string {
-  // La ruta conceptual desambigua títulos breves como Time, Tables o Status.
-  // El límite de secuencia deja después espacio suficiente para que el modelo
-  // contraste también la definición del pasaje y no solo su taxonomía.
+  // Conceptual path disambiguates short titles like Time, Tables, or Status.
+  // The sequence limit still leaves room for the model to contrast passage
+  // definition, not just taxonomy.
   return [
     passage.title,
     passage.breadcrumbs?.join(" > "),
@@ -205,8 +205,8 @@ async function loadReranker(options: {
     AutoModelForSequenceClassification.from_pretrained(options.modelId, {
       dtype: options.dtype,
       local_files_only: options.localOnly,
-      // Evita que ONNX Runtime retenga el pico de activaciones del reranking
-      // como arena permanente entre consultas del servidor MCP.
+      // Prevent ONNX Runtime from keeping reranking activation peak as a
+      // permanent arena between MCP server queries.
       session_options: {
         enableCpuMemArena: false,
         enableMemPattern: false

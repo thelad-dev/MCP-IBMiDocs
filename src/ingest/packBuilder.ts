@@ -38,8 +38,8 @@ interface PreparedDocument {
   chunks: PreparedChunk[];
 }
 
-// E5-small admite 512 tokens. Este techo deja margen para título, ruta,
-// categoría y versión que se anteponen al cuerpo antes de tokenizar.
+// E5-small supports 512 tokens. This ceiling leaves room for title, path,
+// category, and version prepended to the body before tokenization.
 const EMBEDDING_CHUNK_MAX_CHARS = 1800;
 
 export async function buildDataPack(options: BuildPackOptions): Promise<CorpusManifest> {
@@ -56,7 +56,7 @@ export async function buildDataPack(options: BuildPackOptions): Promise<CorpusMa
     schemaVersion: 1,
     corpusVersion: `ibmi-docs-pack-${new Date().toISOString().slice(0, 10)}`,
     generatedAt: nowIso(),
-    description: "Data pack local completo para MCP IBM i Docs. Runtime independiente de RDi/Eclipse Help.",
+    description: "Complete local data pack for IBM i Docs MCP. Runtime independent of RDi/Eclipse Help.",
     sources: effectiveSources,
     documents,
     coverage: buildCoverage(documents, effectiveManifests)
@@ -72,8 +72,8 @@ export async function buildDataPack(options: BuildPackOptions): Promise<CorpusMa
 function withPortablePackPaths(doc: DocumentRecord): DocumentRecord {
   const key = doc.sha256 || doc.id;
   const suffix = key.replace(/[^a-fA-F0-9]/g, "").slice(0, 24) || doc.id.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 24);
-  // Los títulos de IBM pueden ser muy largos; usar rutas por hash evita errores
-  // de checkout en Windows sin requerir core.longpaths para instalaciones normales.
+  // IBM titles can be very long; hash-based paths avoid checkout errors on
+  // Windows without requiring core.longpaths for normal installations.
   return {
     ...doc,
     rawHtmlPath: `raw/${suffix}.html`,
@@ -93,9 +93,9 @@ function sanitizeDocumentForRuntime(doc: DocumentRecord): DocumentRecord {
   const provenanceUrl = `rdi-help-bootstrap://topic/${encodeURIComponent(doc.id)}`;
   return {
     ...classified,
-    // La exportación desde Eclipse/RDi Help ocurre una sola vez durante build.
-    // En el paquete runtime no dejamos URLs 127.0.0.1 para evitar que clientes
-    // o modelos las interpreten como endpoint disponible o requisito.
+    // Export from Eclipse/RDi Help happens once during build.
+    // The runtime pack must not keep 127.0.0.1 URLs so clients or models do not
+    // treat them as an available endpoint or requirement.
     originalUrl: provenanceUrl,
     canonicalUrl: provenanceUrl
   };
@@ -116,7 +116,7 @@ function sanitizeSourceForRuntime(source: SourceManifest): SourceManifest {
     baseUrl: "rdi-help-bootstrap://local-export",
     notes: [
       ...source.notes.filter((note) => !note.includes("127.0.0.1") && !note.toLowerCase().includes("localhost")),
-      "Fuente temporal de bootstrap usada durante el desarrollo; no se consulta ni se requiere en runtime."
+      "Temporary bootstrap source used during development; not queried or required at runtime."
     ]
   };
 }
@@ -132,10 +132,10 @@ async function loadInputManifests(inputDir: string): Promise<CorpusManifest[]> {
       const raw = await fs.readFile(file, "utf8");
       manifests.push(JSON.parse(raw) as CorpusManifest);
     } catch {
-      // Fuente opcional: si aún no existe, se omite sin inventar cobertura.
+      // Optional source: if it does not exist yet, skip without inventing coverage.
     }
   }
-  if (!manifests.length) throw new Error(`No se encontraron manifest.json en ${candidates.join(", ")}`);
+  if (!manifests.length) throw new Error(`No manifest.json found in ${candidates.join(", ")}`);
   return manifests;
 }
 
@@ -203,8 +203,8 @@ async function copyDocumentFiles(
     const normalizedSource = resolveContainedPath(root, sourceDoc.normalizedTextPath);
     const rawTarget = resolveContainedPath(outDir, targetDoc.rawHtmlPath);
     const normalizedTarget = resolveContainedPath(outDir, targetDoc.normalizedTextPath);
-    if (!fsSync.existsSync(rawSource)) throw new Error(`No existe rawHtmlPath para ${sourceDoc.id}: ${sourceDoc.rawHtmlPath} en ${root}`);
-    if (!fsSync.existsSync(normalizedSource)) throw new Error(`No existe normalizedTextPath para ${sourceDoc.id}: ${sourceDoc.normalizedTextPath} en ${root}`);
+    if (!fsSync.existsSync(rawSource)) throw new Error(`Missing rawHtmlPath for ${sourceDoc.id}: ${sourceDoc.rawHtmlPath} in ${root}`);
+    if (!fsSync.existsSync(normalizedSource)) throw new Error(`Missing normalizedTextPath for ${sourceDoc.id}: ${sourceDoc.normalizedTextPath} in ${root}`);
     await fs.mkdir(path.dirname(rawTarget), { recursive: true });
     await fs.mkdir(path.dirname(normalizedTarget), { recursive: true });
     await fs.copyFile(rawSource, rawTarget);
@@ -401,11 +401,11 @@ async function prepareDocumentsForSqlite(packRoot: string, documents: DocumentRe
     category: doc.category,
     language: doc.language,
     version: doc.version
-  }, embeddingModel)), "facetas de título");
+  }, embeddingModel)), "title facets");
   preparedShells.forEach((shell, index) => {
     shell.titleVector = titleVectors[index] ?? new Float32Array(DEFAULT_EMBEDDING_DIMENSIONS);
   });
-  const vectors = await embedPassagesInBatches(chunkInputs.map((item) => item.text), "contenido combinado");
+  const vectors = await embedPassagesInBatches(chunkInputs.map((item) => item.text), "combined content");
   const shellsById = new Map(preparedShells.map((item) => [item.doc.id, item]));
   chunkInputs.forEach((chunk, index) => {
     const shell = shellsById.get(chunk.doc.id);
@@ -438,10 +438,10 @@ async function embedPassagesInBatches(texts: string[], facet: string): Promise<F
 }
 
 /**
- * Acelera exclusivamente la construcción del data pack con el checkpoint
- * PyTorch del mismo Transformer afinado que se exporta a ONNX para runtime.
- * La búsqueda del usuario sigue ejecutándose localmente con Transformers.js;
- * esta ruta no se incluye ni se necesita durante npm install o las consultas.
+ * Speeds up data pack construction only with the PyTorch checkpoint of the
+ * same fine-tuned Transformer exported to ONNX for runtime.
+ * User search still runs locally with Transformers.js; this path is not
+ * bundled or needed during npm install or queries.
  */
 async function embedPassagesWithPython(
   texts: string[],
@@ -450,7 +450,7 @@ async function embedPassagesWithPython(
   pytorchModel: string
 ): Promise<Float32Array[]> {
   const helper = path.resolve("scripts", "embed-passages.py");
-  if (!fsSync.existsSync(helper)) throw new Error(`No existe el acelerador de embeddings: ${helper}`);
+  if (!fsSync.existsSync(helper)) throw new Error(`Embedding accelerator not found: ${helper}`);
   const temporaryDirectory = await fs.mkdtemp(path.join(os.tmpdir(), "ibmi-docs-embeddings-"));
   const inputPath = path.join(temporaryDirectory, "input.jsonl");
   const outputPath = path.join(temporaryDirectory, "vectors.f32");
@@ -465,7 +465,7 @@ async function embedPassagesWithPython(
       await input.close();
     }
 
-    console.error(`[ibmi-docs] Embeddings ${facet}: acelerador PyTorch/CUDA (${texts.length} pasajes).`);
+    console.error(`[ibmi-docs] Embeddings ${facet}: PyTorch/CUDA accelerator (${texts.length} passages).`);
     const batchSize = String(Math.max(1, Math.trunc(Number(process.env.IBMI_DOCS_BUILD_EMBEDDING_BATCH_SIZE ?? 128))));
     await runPythonEmbeddingHelper(pythonExecutable, [
       helper,
@@ -478,7 +478,7 @@ async function embedPassagesWithPython(
     const output = await fs.readFile(outputPath);
     const expectedBytes = texts.length * dimensions * Float32Array.BYTES_PER_ELEMENT;
     if (output.byteLength !== expectedBytes) {
-      throw new Error(`Salida PyTorch inválida para ${facet}: ${output.byteLength} bytes; se esperaban ${expectedBytes}.`);
+      throw new Error(`Invalid PyTorch output for ${facet}: ${output.byteLength} bytes; expected ${expectedBytes}.`);
     }
     const vectors: Float32Array[] = [];
     for (let index = 0; index < texts.length; index += 1) {
@@ -503,7 +503,7 @@ async function runPythonEmbeddingHelper(pythonExecutable: string, args: string[]
     child.once("error", reject);
     child.once("exit", (code, signal) => {
       if (code === 0) resolve();
-      else reject(new Error(`El acelerador PyTorch terminó con código ${code ?? "sin código"}${signal ? ` y señal ${signal}` : ""}.`));
+      else reject(new Error(`PyTorch accelerator exited with code ${code ?? "none"}${signal ? ` and signal ${signal}` : ""}.`));
     });
   });
 }
@@ -593,10 +593,10 @@ function extractAtomicIndexEntries(text: string): string[] {
     const line = lines[index] ?? "";
     if (!isUsefulAtomicLine(line)) continue;
 
-    // Las páginas tipo índice suelen traer entradas autosuficientes en una sola
-    // línea, por ejemplo "XXX (Nombre descriptivo) command". Convertirlas en
-    // chunks propios evita que un vector represente decenas de entradas no
-    // relacionadas y mejora la recuperación neural sin añadir reglas de consulta.
+    // Index-style pages often carry self-contained entries on one line, e.g.
+    // "XXX (Descriptive name) command". Separate chunks prevent one vector from
+    // representing dozens of unrelated entries and improve neural retrieval
+    // without adding query rules.
     entries.push(line);
   }
 
@@ -605,9 +605,9 @@ function extractAtomicIndexEntries(text: string): string[] {
     const meaning = lines[index + 1] ?? "";
     if (!isAbbreviationTerm(term) || !isAbbreviationMeaning(meaning)) continue;
 
-    // Algunos glosarios separan abreviatura y significado en dos líneas. Esta
-    // unión solo normaliza la granularidad documental para embeddings; no decide
-    // respuestas ni rutas de búsqueda durante runtime.
+    // Some glossaries split abbreviation and meaning across two lines. Joining
+    // them only normalizes document granularity for embeddings; it does not
+    // decide answers or search paths at runtime.
     entries.push(`${term} ${meaning}`);
   }
   return entries;
@@ -660,9 +660,9 @@ function splitIntoStructuralBlocks(text: string): string[] {
       flush();
       continue;
     }
-    // Muchas páginas IBM llegan como texto plano: detectamos títulos/secciones
-    // cortas para que el motor semántico vectorial conserve contexto por apartado
-    // sin mezclar secciones grandes que degradan la similitud conceptual.
+    // Many IBM pages arrive as plain text: detect short titles/sections so the
+    // vector semantic engine keeps context per section without mixing large
+    // sections that degrade conceptual similarity.
     const looksLikeHeading =
       trimmed.length <= 120 &&
       (/(command|keyword|example|syntax|messages?|reference|guide|concepts?|programming)$/i.test(trimmed) ||
@@ -684,7 +684,7 @@ function extractDocumentSections(text: string): Array<{ kind: string; title: str
     const looksHeading = kind !== "generic" || (/^[A-Z0-9_/%*()[\] .,:;-]{4,}$/.test(trimmed) && index > 0);
     if (looksHeading) headings.push({ index, title: trimmed, kind });
   });
-  if (!headings.length) return [{ kind: "description", title: "Contenido", body: text.trim(), startLine: 1, endLine: lines.length }];
+  if (!headings.length) return [{ kind: "description", title: "Content", body: text.trim(), startLine: 1, endLine: lines.length }];
   return headings.map((heading, index) => {
     const next = headings[index + 1]?.index ?? lines.length;
     return {

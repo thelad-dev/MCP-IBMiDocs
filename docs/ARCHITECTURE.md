@@ -1,86 +1,83 @@
-# Arquitectura MCP IBM i Docs
+# MCP IBM i Docs architecture
+
+Language: **English** | [Deutsch](de/ARCHITECTURE.md)
 
 ```mermaid
 flowchart LR
-  A[IBM Docs público] --> B[sync-ibm]
-  R[Export RDi bootstrap interno] --> P[build-pack]
+  A[Public IBM Docs] --> B[sync-ibm]
+  R[Internal RDi bootstrap export] --> P[build-pack]
   B --> P
   P --> M[manifest.json]
   P --> S[ibmi-docs.sqlite + chunk_vectors]
   P --> N[raw/normalized]
-  S --> MCP[Servidor MCP stdio]
+  S --> MCP[stdio MCP server]
   M --> MCP
   N --> MCP
-  MCP --> P1[Perfil agent: solo assist]
-  MCP --> P2[Perfiles avanzados: resolve/search/read/sections/compile/retrieval-debug]
+  MCP --> P1[Agent profile: assist only]
+  MCP --> P2[Advanced profiles: resolve/search/read/sections/compile/retrieval-debug]
 ```
 
-## Componentes principales
+## Main components
 
-- `src/repository/CorpusRepository.ts`: recuperación semántica, selección de candidatos, lectura y composición de respuesta.
-- `src/repository/neuralEmbeddings.ts`: carga local-only del Transformer E5 multilingüe afinado y
-  generación de embeddings para facetas de título/ruta documental y contenido combinado.
-- `models/ibmi-e5-base-finetuned-v1/`: bi-encoder E5-base de 768 dimensiones con pesos ONNX q8,
-  tokenizer, licencia y manifest de entrenamiento. El
-  ONNX se versiona en fragmentos menores de 100 MB. El release los distribuye en un asset separado y
-  `postinstall.cjs` descarga por streaming, verifica SHA-256, reconstruye el modelo e instala la caché local; el banco de preguntas no se distribuye.
-- `src/repository/neuralQueryHead.ts` y `models/ibmi-neural-query-head-v1/`: MLP residual
-  obligatoria que proyecta cada consulta E5 al espacio documental. Se entrenó end-to-end contra
-  los 7.027 vectores de documentos del pack y se valida por SHA-256; no contiene aliases, regex,
-  clases de intención ni una ruta legacy.
-- `models/ibmi-reranker-finetuned-v1/`: cross-encoder mMARCO MiniLM afinado y cuantizado para releer
-  conjuntamente la pregunta y cada evidencia candidata.
-- `src/repository/neuralReranker.ts`: carga local-only y ejecución del cross-encoder.
-- `src/server.ts`: tools/resources/prompts MCP.
-- `src/cli.ts`: CLI de consulta, doctor, instalación de data packs y build.
-- `src/ingest/packBuilder.ts`: normalización, curación, chunking estructural y SQLite.
-- `src/pack/dataPack.ts`: instalación/archivo de data packs `.tgz`.
+- `src/repository/CorpusRepository.ts`: semantic retrieval, candidate selection, reading, and response composition.
+- `src/repository/neuralEmbeddings.ts`: local-only load of the fine-tuned multilingual E5 Transformer and
+  embedding generation for title/document path facets and combined content.
+- `models/ibmi-e5-base-finetuned-v1/`: 768-dimensional E5-base bi-encoder with q8 ONNX weights,
+  tokenizer, license, and training manifest. The
+  ONNX is versioned in fragments under 100 MB. The release distributes them in a separate asset and
+  `postinstall.cjs` streams download, verifies SHA-256, reconstructs the model, and installs the local cache; the question bank is not distributed.
+- `src/repository/neuralQueryHead.ts` and `models/ibmi-neural-query-head-v1/`: mandatory residual MLP
+  that projects each E5 query into document space. Trained end-to-end against
+  the pack's 7,027 document vectors and validated by SHA-256; it contains no aliases, regex,
+  intent classes, or legacy route.
+- `models/ibmi-reranker-finetuned-v1/`: fine-tuned and quantized mMARCO MiniLM cross-encoder to jointly
+  re-read the question and each candidate evidence.
+- `src/repository/neuralReranker.ts`: local-only load and execution of the cross-encoder.
+- `src/server.ts`: MCP tools/resources/prompts.
+- `src/cli.ts`: query CLI, doctor, Data Pack installation, and build.
+- `src/ingest/packBuilder.ts`: normalization, curation, structural chunking, and SQLite.
+- `src/pack/dataPack.ts`: `.tgz` Data Pack installation/archiving.
 
-## Contrato interno v2
+## Internal v2 contract
 
-`CorpusRepository` expone un único núcleo asíncrono: `search()` para exploración neuronal de bajo
-nivel y `assist()` para respuesta one-shot. No existen rutas síncronas decorativas ni un motor
-alternativo por coincidencias exactas. El hint de lenguaje, el código y las unidades lingüísticas
-completas de una consulta se incorporan a las vistas del bi-encoder y del cross-encoder.
+`CorpusRepository` exposes a single asynchronous core: `search()` for low-level neural exploration
+and `assist()` for one-shot response. There are no decorative synchronous routes or an alternative
+exact-match engine. Language hint, code, and full linguistic units from a query are incorporated into bi-encoder and cross-encoder views.
 
-Las entradas públicas están acotadas antes de llegar al Transformer: 16.000 caracteres para
-pregunta/consulta, 100.000 para código y 256 para etiquetas de lenguaje, versión o categoría. El
-tokenizer mantiene su truncamiento por tokens, pero estos límites evitan multiplicar por varias
-perspectivas un payload accidental de varios megabytes.
+Public inputs are bounded before reaching the Transformer: 16,000 characters for
+question/query, 100,000 for code, and 256 for language, version, or category labels. The
+tokenizer keeps its token truncation, but these limits prevent accidentally multiplying a multi-megabyte payload across several perspectives.
 
-Los candidatos vectoriales se cachean con la identidad física y lógica del SQLite —dispositivo,
-inode, tamaños, tiempos y generación del pack— y se invalidan cuando cambia. Toda ruta
-`normalized_text_path` se valida contra la raíz física del data pack, exige un archivo regular e
-incluye protección frente a symlinks/junctions.
+Vector candidates are cached with the SQLite physical and logical identity — device,
+inode, sizes, times, and pack generation — and invalidated when it changes. Every
+`normalized_text_path` route is validated against the Data Pack physical root, requires a regular file, and
+includes protection against symlinks/junctions.
 
-El instalador descarga en streaming, limita bytes, rechaza links/rutas inseguras en los tar y
-reemplaza packs/modelos con rollback. Un lock con propietario y heartbeat evita instalaciones
-concurrentes; solo su propietario puede liberarlo.
+The installer streams downloads, limits bytes, rejects unsafe links/paths in tars, and
+replaces packs/models with rollback. An owner/heartbeat lock prevents concurrent
+installations; only its owner can release it.
 
-La integridad del pack no termina en `ibmi-docs.sqlite`: `runtime-assets.json` publica también
-`normalizedTreeSha256`, un hash agregado de rutas y contenidos normalizados. Una actualización
-reutiliza el corpus únicamente si versión, SQLite y los 7.027 textos coinciden; si falta o cambia un
-archivo, reinstala el pack completo de forma atómica.
+Pack integrity does not end at `ibmi-docs.sqlite`: `runtime-assets.json` also publishes
+`normalizedTreeSha256`, an aggregate hash of normalized paths and contents. An update
+reuses the corpus only if version, SQLite, and all 7,027 texts match; if a file is missing or changed, it reinstalls the full pack atomically.
 
-`quality-report` aplica umbrales explícitos sobre integridad, volumen, duplicados exactos, tasa de
-stubs, documentos cortos y cobertura mínima por release. Por tanto, `quality:check` es un gate de
-calidad y no un alias cosmético de la verificación SQLite.
+`quality-report` applies explicit thresholds on integrity, volume, exact duplicates, stub rate,
+short documents, and minimum coverage per release. Therefore `quality:check` is a quality gate
+and not a cosmetic alias of SQLite verification.
 
-## Política de independencia
+## Independence policy
 
-El endpoint RDi solo sirve para bootstrap durante desarrollo. No es dependencia de runtime, instalación ni sync público.
+The RDi endpoint serves only for bootstrap during development. It is not a runtime, installation, or public sync dependency.
 
-`sync-ibm` es un comando de CLI/build para mantenedores. La tool MCP `ibmi_docs_sync` no se registra
-en runtime de usuario salvo que el operador defina explícitamente `IBMI_DOCS_TOOL_PROFILE=full` o
-`maintainer` y además `IBMI_DOCS_ALLOW_NETWORK_SYNC=1`.
+`sync-ibm` is a CLI/build command for maintainers. The MCP tool `ibmi_docs_sync` is not registered
+in user runtime unless the operator explicitly sets `IBMI_DOCS_TOOL_PROFILE=full` or
+`maintainer` and also `IBMI_DOCS_ALLOW_NETWORK_SYNC=1`.
 
-El perfil runtime por defecto es `agent` y registra únicamente `ibmi_docs_assist`. Tampoco anuncia
-resources ni prompts diagnósticos. La tool ejecuta internamente un ensamble permanente entre la
-geometría fundacional E5 y la proyección query→corpus, recuperación multi-faceta, reranking
-cross-encoder, lectura y control de
-relevancia. El resultado público contiene un solo bloque de texto con la respuesta final: no incluye
-`structuredContent`, scores, IDs, planes, lecturas ni trazas.
+The default runtime profile is `agent` and registers only `ibmi_docs_assist`. It also does not advertise
+diagnostic resources or prompts. The tool internally runs a permanent assembly between foundational E5 geometry and query→corpus projection, multi-facet retrieval, cross-encoder reranking, reading, and
+relevance control. The public result contains a single text block with the final answer: it does not include
+`structuredContent`, scores, IDs, plans, reads, or traces.
 
-Los objetos internos de diagnóstico siguen disponibles para tests, CLI con `--debug-json` y perfiles
-`standard`, `full` o `maintainer`. Esta separación evita que un agente consumidor confunda
-telemetría del buscador con la respuesta técnica solicitada.
+Internal diagnostic objects remain available for tests, CLI with `--debug-json`, and
+`standard`, `full`, or `maintainer` profiles. This separation prevents a consuming agent from confusing
+search telemetry with the requested technical answer.

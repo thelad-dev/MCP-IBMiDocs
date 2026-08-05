@@ -22,8 +22,8 @@ const moduleFile = fileURLToPath(import.meta.url);
 const packResolution = resolvePackDir(import.meta.url);
 const packDir = packResolution.packDir;
 
-// Los mismos límites se publican en JSON Schema y se vuelven a validar en el
-// repositorio. Así protegen tanto clientes MCP como consumidores TypeScript.
+// The same limits are published in JSON Schema and validated again in the
+// repository. They protect both MCP clients and TypeScript consumers.
 const questionSchema = z.string().trim().min(1).max(MAX_QUESTION_CHARS);
 const optionalCodeSchema = z.string().max(MAX_CODE_CHARS).optional();
 const codeSchema = z.string().min(1).max(MAX_CODE_CHARS);
@@ -57,9 +57,9 @@ function resolveMcpToolProfile(): McpToolProfile {
 }
 
 function shouldRegisterMcpTool(name: string, profile: McpToolProfile): boolean {
-  // Sync es mantenimiento explícito: ni el perfil agent ni una variable de red aislada
-  // deben exponerlo al agente usuario. Evita que el agente se bloquee llamando tools
-  // operativas cuando solo necesitaba documentación.
+  // Sync is explicit maintenance: neither the agent profile nor an isolated network
+  // variable should expose it to the user agent. Prevents the agent from blocking on
+  // operational tools when it only needed documentation.
   if (name === "ibmi_docs_sync") {
     return process.env.IBMI_DOCS_ALLOW_NETWORK_SYNC === "1" && (profile === "full" || profile === "maintainer");
   }
@@ -100,15 +100,15 @@ export function createServer(): McpServer {
       instructions:
         (isAgentProfile
           ? [
-              "Usa ibmi_docs_assist para cualquier consulta o tarea sobre IBM i/AS400, RPGLE, SQLRPGLE, CLLE, DDS, COBOL, Db2 for i, comandos y mensajes.",
-              "Pasa la petición completa y, si existen, el código, el lenguaje y la versión.",
-              "La tool realiza toda la recuperación internamente y devuelve únicamente la respuesta final; no solicites índices, scores, planes, IDs ni sub-tools."
+              "Use ibmi_docs_assist for any IBM i/AS400, RPGLE, SQLRPGLE, CLLE, DDS, COBOL, Db2 for i, command, or message task.",
+              "Pass the full request and, when available, code, language, and version.",
+              "The tool performs all retrieval internally and returns only the final answer; do not request indexes, scores, plans, IDs, or sub-tools."
             ]
           : [
-              "Usa ibmi_docs_assist como entrada principal para consultas IBM i.",
-              `Perfil MCP activo: ${toolProfile}. Las tools adicionales son para auditoría o mantenimiento explícito.`,
-              "Las tools de alto nivel devuelven una respuesta final limpia; la telemetría se consulta únicamente mediante tools diagnósticas.",
-              "El runtime no depende de RDi ni Eclipse Help y nunca consulta el endpoint local de bootstrap."
+              "Use ibmi_docs_assist as the primary entry point for IBM i queries.",
+              `Active MCP profile: ${toolProfile}. Additional tools are for audit or explicit maintenance.`,
+              "High-level tools return a clean final answer; telemetry is available only through diagnostic tools.",
+              "Runtime does not depend on RDi or Eclipse Help and never queries the local bootstrap endpoint."
             ]).join(" ")
     }
   );
@@ -120,22 +120,22 @@ export function createServer(): McpServer {
   registerTool(
     "ibmi_docs_assist",
     {
-      title: "Asistente IBM i one-shot",
-      description: "Responde la tarea completa usando documentación IBM i local. Devuelve únicamente la respuesta final; toda búsqueda, lectura y validación ocurre internamente.",
+      title: "IBM i one-shot assistant",
+      description: "Answer the full task using local IBM i documentation. Returns only the final answer; all search, read, and validation happens internally.",
       inputSchema: isAgentProfile
         ? z.object({
-            question: questionSchema.describe("Pregunta o tarea completa sobre IBM i/AS400."),
-            code: optionalCodeSchema.describe("Código relacionado, si existe."),
-            language: optionalLabelSchema.describe("Lenguaje o tecnología, si se conoce."),
-            version: optionalLabelSchema.describe("Versión IBM i preferida, si aplica.")
+            question: questionSchema.describe("Complete IBM i/AS400 question or task."),
+            code: optionalCodeSchema.describe("Related code, if any."),
+            language: optionalLabelSchema.describe("Language or technology, if known."),
+            version: optionalLabelSchema.describe("Preferred IBM i version, if applicable.")
           })
         : z.object({
-            question: questionSchema.describe("Pregunta o tarea completa del usuario sobre IBM i/AS400."),
-            language: optionalLabelSchema.describe("Lenguaje o tecnología: RPGLE, SQLRPGLE, CLLE, DDS, COBOL."),
-            version: optionalLabelSchema.describe("Versión IBM i preferida, por ejemplo 7.5 o 7.6."),
-            category: optionalLabelSchema.describe("Categoría opcional del corpus."),
-            code: optionalCodeSchema.describe("Código opcional para validación documental."),
-            depth: z.enum(["concise", "standard", "deep"]).optional().describe("Nivel de detalle de la respuesta."),
+            question: questionSchema.describe("User's complete IBM i/AS400 question or task."),
+            language: optionalLabelSchema.describe("Language or technology: RPGLE, SQLRPGLE, CLLE, DDS, COBOL."),
+            version: optionalLabelSchema.describe("Preferred IBM i version, for example 7.5 or 7.6."),
+            category: optionalLabelSchema.describe("Optional corpus category."),
+            code: optionalCodeSchema.describe("Optional code for documentary validation."),
+            depth: z.enum(["concise", "standard", "deep"]).optional().describe("Answer detail level."),
             limit: z.number().int().min(1).max(12).optional()
           }),
       annotations: { readOnlyHint: true, idempotentHint: true }
@@ -148,14 +148,14 @@ export function createServer(): McpServer {
   registerTool(
     "ibmi_docs_resolve",
     {
-      title: "Resolver consulta IBM i con workflow agéntico",
-      description: "Compatibilidad para agentes: enruta la consulta completa al orquestador neuronal de ibmi_docs_assist. Devuelve una respuesta autocontenida; no pide llamadas adicionales.",
+      title: "Resolve IBM i query with agent workflow",
+      description: "Agent compatibility: routes the full query to the ibmi_docs_assist neural orchestrator. Returns a self-contained answer; does not require additional calls.",
       inputSchema: z.object({
-        question: questionSchema.describe("Consulta completa del usuario sobre IBM i/AS400."),
-        language: optionalLabelSchema.describe("Lenguaje o tecnología: RPGLE, SQLRPGLE, CLLE, DDS, COBOL."),
-        version: optionalLabelSchema.describe("Versión IBM i preferida, por ejemplo 7.5 o 7.6."),
-        category: optionalLabelSchema.describe("Categoría opcional del corpus."),
-        code: optionalCodeSchema.describe("Código a validar documentalmente si la consulta es revisión/corrección."),
+        question: questionSchema.describe("User's complete IBM i/AS400 query."),
+        language: optionalLabelSchema.describe("Language or technology: RPGLE, SQLRPGLE, CLLE, DDS, COBOL."),
+        version: optionalLabelSchema.describe("Preferred IBM i version, for example 7.5 or 7.6."),
+        category: optionalLabelSchema.describe("Optional corpus category."),
+        code: optionalCodeSchema.describe("Code to validate against documentation when the query is review/correction."),
         limit: z.number().int().min(1).max(12).optional()
       }),
       annotations: { readOnlyHint: true, idempotentHint: true }
@@ -168,15 +168,15 @@ export function createServer(): McpServer {
   registerTool(
     "ibmi_docs_search",
     {
-      title: "Buscar documentación IBM i",
-      description: "Descubrimiento de documentos candidatos con recuperación semántica vectorial local y evidencia trazable. Es bajo nivel; para una respuesta final usa ibmi_docs_assist, ibmi_docs_resolve, ibmi_docs_answer o ibmi_docs_context.",
+      title: "Search IBM i documentation",
+      description: "Discover candidate documents with local vector semantic retrieval and traceable evidence. Low level; for a final answer use ibmi_docs_assist, ibmi_docs_resolve, ibmi_docs_answer, or ibmi_docs_context.",
       inputSchema: z.object({
-        query: questionSchema.describe("Consulta técnica: CRTRPGMOD, RNF5393, CLLE, DDS PF, SQLRPGLE, etc."),
-        version: optionalLabelSchema.describe("Versión IBM i opcional, por ejemplo 7.4, 7.5 o 7.6."),
-        category: optionalLabelSchema.describe("Categoría opcional: ile-rpg, cl-clle, dds, sql-db2-for-i, mensajes-rnf."),
+        query: questionSchema.describe("Technical query: CRTRPGMOD, RNF5393, CLLE, DDS PF, SQLRPGLE, etc."),
+        version: optionalLabelSchema.describe("Optional IBM i version, for example 7.4, 7.5, or 7.6."),
+        category: optionalLabelSchema.describe("Optional category: ile-rpg, cl-clle, dds, sql-db2-for-i, mensajes-rnf."),
         limit: z.number().int().min(1).max(50).optional(),
-        autoRead: z.boolean().optional().describe("Si true, adjunta contenido completo cuando el resultado es fuerte."),
-        includeSections: z.boolean().optional().describe("Si true, agrega vista previa de secciones detectadas.")
+        autoRead: z.boolean().optional().describe("If true, attach full content when the result is strong."),
+        includeSections: z.boolean().optional().describe("If true, add preview of detected sections.")
       }),
       annotations: { readOnlyHint: true, idempotentHint: true }
     },
@@ -189,14 +189,14 @@ export function createServer(): McpServer {
   registerTool(
     "ibmi_docs_read",
     {
-      title: "Leer tópico IBM i",
-      description: "Lee el contenido completo normalizado de un tópico por ID. Útil para auditoría manual; las tools de alto nivel ya realizan esta lectura internamente cuando la necesitan.",
-      inputSchema: z.object({ id: documentIdSchema.describe("ID de documento devuelto por ibmi_docs_search.") }),
+      title: "Read IBM i topic",
+      description: "Read the full normalized content of a topic by ID. Useful for manual audit; high-level tools already perform this read internally when needed.",
+      inputSchema: z.object({ id: documentIdSchema.describe("Document ID returned by ibmi_docs_search.") }),
       annotations: { readOnlyHint: true, idempotentHint: true }
     },
     async ({ id }) => {
       const result = withRepository((repo) => repo.read(id));
-      if (!result) return { content: [{ type: "text" as const, text: `No se encontró el tópico ${id}.` }], isError: true };
+      if (!result) return { content: [{ type: "text" as const, text: `Topic not found: ${id}.` }], isError: true };
       return { content: [{ type: "text" as const, text: renderReadResult(result) }], structuredContent: structured({ result }) };
     }
   );
@@ -204,14 +204,14 @@ export function createServer(): McpServer {
   registerTool(
     "ibmi_docs_sections",
     {
-      title: "Secciones de tópico IBM i",
-      description: "Extrae secciones estructurales del tópico: sintaxis, parámetros, ejemplos, notas, mensajes y referencias.",
-      inputSchema: z.object({ id: documentIdSchema.describe("ID de documento devuelto por ibmi_docs_search.") }),
+      title: "IBM i topic sections",
+      description: "Extract structural sections from the topic: syntax, parameters, examples, notes, messages, and references.",
+      inputSchema: z.object({ id: documentIdSchema.describe("Document ID returned by ibmi_docs_search.") }),
       annotations: { readOnlyHint: true, idempotentHint: true }
     },
     async ({ id }) => {
       const result = withRepository((repo) => repo.sections(id));
-      if (!result.topic) return { content: [{ type: "text" as const, text: `No se encontró el tópico ${id}.` }], isError: true };
+      if (!result.topic) return { content: [{ type: "text" as const, text: `Topic not found: ${id}.` }], isError: true };
       return { content: [{ type: "text" as const, text: renderSections(result) }], structuredContent: structured(result) };
     }
   );
@@ -219,8 +219,8 @@ export function createServer(): McpServer {
   registerTool(
     "ibmi_docs_answer",
     {
-      title: "Responder consulta IBM i",
-      description: "Alias avanzado de ibmi_docs_assist: devuelve únicamente la respuesta técnica final.",
+      title: "Answer IBM i query",
+      description: "Advanced alias of ibmi_docs_assist: returns only the final technical answer.",
       inputSchema: z.object({
         question: questionSchema,
         language: optionalLabelSchema,
@@ -238,12 +238,12 @@ export function createServer(): McpServer {
   registerTool(
     "ibmi_docs_context",
     {
-      title: "Resolver contexto IBM i",
-      description: "Alias avanzado de ibmi_docs_assist: procesa la tarea completa y devuelve únicamente la respuesta técnica final.",
+      title: "Resolve IBM i context",
+      description: "Advanced alias of ibmi_docs_assist: processes the full task and returns only the final technical answer.",
       inputSchema: z.object({
-        task: questionSchema.describe("Tarea del usuario: crear programa RPG, corregir RNFxxxx, escribir CLLE, etc."),
-        language: optionalLabelSchema.describe("Lenguaje o tecnología: RPGLE, SQLRPGLE, CLLE, DDS, COBOL."),
-        version: optionalLabelSchema.describe("Versión IBM i preferida."),
+        task: questionSchema.describe("User task: create RPG program, fix RNFxxxx, write CLLE, etc."),
+        language: optionalLabelSchema.describe("Language or technology: RPGLE, SQLRPGLE, CLLE, DDS, COBOL."),
+        version: optionalLabelSchema.describe("Preferred IBM i version."),
         limit: z.number().int().min(1).max(20).optional()
       }),
       annotations: { readOnlyHint: true, idempotentHint: true }
@@ -256,8 +256,8 @@ export function createServer(): McpServer {
   registerTool(
     "ibmi_docs_compile_guidance",
     {
-      title: "Guía de compilación IBM i",
-      description: "Recomienda comandos y opciones de compilación para RPGLE, SQLRPGLE, CLLE, DDS y COBOL con evidencia documental.",
+      title: "IBM i compilation guidance",
+      description: "Recommend compilation commands and options for RPGLE, SQLRPGLE, CLLE, DDS, and COBOL with documentary evidence.",
       inputSchema: z.object({
         language: labelSchema,
         target: optionalLabelSchema,
@@ -271,10 +271,10 @@ export function createServer(): McpServer {
     async (input) => {
       return executeAssistTool({
         question: [
-          `Necesito guía de compilación IBM i para ${input.language}.`,
+          `I need IBM i compilation guidance for ${input.language}.`,
           input.target ? `Target: ${input.target}.` : "",
-          input.usesEmbeddedSql ? "Usa SQL embebido." : "",
-          input.usesCopybook ? "Usa copybooks o /COPY /INCLUDE." : ""
+          input.usesEmbeddedSql ? "Uses embedded SQL." : "",
+          input.usesCopybook ? "Uses copybooks or /COPY /INCLUDE." : ""
         ].filter(Boolean).join(" "),
         language: input.language,
         version: input.version,
@@ -286,14 +286,14 @@ export function createServer(): McpServer {
   registerTool(
     "ibmi_docs_explain_message",
     {
-      title: "Explicar mensaje IBM i",
-      description: "Busca y resume mensajes RNF/SQL/IBM i con recovery checklist y evidencia trazable.",
+      title: "Explain IBM i message",
+      description: "Search and summarize RNF/SQL/IBM i messages with recovery checklist and traceable evidence.",
       inputSchema: z.object({ messageId: z.string().trim().min(3).max(MAX_LABEL_CHARS), limit: z.number().int().min(1).max(20).optional() }),
       annotations: { readOnlyHint: true, idempotentHint: true }
     },
     async ({ messageId, limit }) => {
       return executeAssistTool({
-        question: `Diagnostica el mensaje IBM i ${messageId} con evidencia documental específica.`,
+        question: `Diagnose IBM i message ${messageId} with specific documentary evidence.`,
         limit
       });
     }
@@ -302,8 +302,8 @@ export function createServer(): McpServer {
   registerTool(
     "ibmi_docs_related",
     {
-      title: "Documentos relacionados IBM i",
-      description: "Devuelve equivalentes por versión y documentos vecinos de un tópico localizado.",
+      title: "Related IBM i documents",
+      description: "Return version equivalents and neighbor documents for a located topic.",
       inputSchema: z.object({ id: documentIdSchema, limit: z.number().int().min(1).max(20).optional() }),
       annotations: { readOnlyHint: true, idempotentHint: true }
     },
@@ -316,8 +316,8 @@ export function createServer(): McpServer {
   registerTool(
     "ibmi_docs_compare_versions",
     {
-      title: "Comparar versiones IBM i",
-      description: "Compara la disponibilidad de un tópico entre IBM i 7.3, 7.4, 7.5 y 7.6.",
+      title: "Compare IBM i versions",
+      description: "Compare topic availability across IBM i 7.3, 7.4, 7.5, and 7.6.",
       inputSchema: z.object({
         query: questionSchema,
         versions: z.array(labelSchema).min(1).max(MAX_VERSION_ITEMS),
@@ -328,7 +328,7 @@ export function createServer(): McpServer {
     },
     async (input) => {
       return executeAssistTool({
-        question: `Compara documentación IBM i para '${input.query}' en las versiones ${input.versions.join(", ")}.`,
+        question: `Compare IBM i documentation for '${input.query}' across versions ${input.versions.join(", ")}.`,
         version: input.versions[input.versions.length - 1],
         category: input.category,
         limit: input.limit
@@ -339,8 +339,8 @@ export function createServer(): McpServer {
   registerTool(
     "ibmi_docs_explain_ranking",
     {
-      title: "Explicar ranking IBM i Docs",
-      description: "Explica la recuperación neuronal disponible para depurar búsquedas. En el perfil de agente se recomienda ibmi_docs_assist como entrada canónica.",
+      title: "Explain IBM i Docs ranking",
+      description: "Explain available neural retrieval to debug searches. In the agent profile, ibmi_docs_assist is the recommended canonical entry point.",
       inputSchema: z.object({
         query: questionSchema,
         version: optionalLabelSchema,
@@ -358,8 +358,8 @@ export function createServer(): McpServer {
   registerTool(
     "ibmi_docs_validate_code_context",
     {
-      title: "Validar código contra docs IBM i",
-      description: "Detecta señales en código RPGLE/SQLRPGLE/CLLE/DDS y devuelve hallazgos con evidencia documental.",
+      title: "Validate code against IBM i docs",
+      description: "Detect signals in RPGLE/SQLRPGLE/CLLE/DDS code and return findings with documentary evidence.",
       inputSchema: z.object({
         language: labelSchema,
         code: codeSchema,
@@ -369,7 +369,7 @@ export function createServer(): McpServer {
     },
     async (input) => {
       return executeAssistTool({
-        question: `Valida este código ${input.language} contra documentación IBM i y reporta hallazgos accionables.`,
+        question: `Validate this ${input.language} code against IBM i documentation and report actionable findings.`,
         language: input.language,
         code: input.code,
         limit: input.limit
@@ -380,8 +380,8 @@ export function createServer(): McpServer {
   registerTool(
     "ibmi_docs_categories",
     {
-      title: "Categorías IBM i Docs",
-      description: "Lista categorías, versiones y fuentes disponibles en el data pack.",
+      title: "IBM i Docs categories",
+      description: "List categories, versions, and sources available in the data pack.",
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true, idempotentHint: true }
     },
@@ -394,8 +394,8 @@ export function createServer(): McpServer {
   registerTool(
     "ibmi_docs_pack_diagnostics",
     {
-      title: "Diagnóstico de integridad del data pack",
-      description: "Valida integridad del data pack: archivos faltantes, rutas largas, versiones anómalas y conteos.",
+      title: "Data pack integrity diagnostics",
+      description: "Validate data pack integrity: missing files, long paths, anomalous versions, and counts.",
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true, idempotentHint: true }
     },
@@ -408,8 +408,8 @@ export function createServer(): McpServer {
   registerTool(
     "ibmi_docs_quality_report",
     {
-      title: "Reporte de calidad del corpus IBM i",
-      description: "Reporta tópicos cortos, duplicados, cobertura, categorías escasas y recomendaciones para contribuir al corpus.",
+      title: "IBM i corpus quality report",
+      description: "Report short topics, duplicates, coverage, sparse categories, and recommendations for corpus contribution.",
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true, idempotentHint: true }
     },
@@ -422,8 +422,8 @@ export function createServer(): McpServer {
   registerTool(
     "ibmi_docs_report_query",
     {
-      title: "Reportar búsqueda/ranking IBM i Docs",
-      description: "Genera un reporte reproducible para depurar una búsqueda mala con evidencia y Markdown listo para issue.",
+      title: "Report IBM i Docs search/ranking",
+      description: "Generate a reproducible report to debug a bad search with evidence and issue-ready Markdown.",
       inputSchema: z.object({
         query: questionSchema,
         version: optionalLabelSchema,
@@ -444,8 +444,8 @@ export function createServer(): McpServer {
   registerTool(
     "ibmi_docs_recipes",
     {
-      title: "Recetas de uso IBM i Docs",
-      description: "Devuelve prompts y flujos listos para usar con agentes, útiles para onboarding y contribución comunitaria.",
+      title: "IBM i Docs usage recipes",
+      description: "Return ready-to-use prompts and flows for agents, useful for onboarding and community contribution.",
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true, idempotentHint: true }
     },
@@ -458,8 +458,8 @@ export function createServer(): McpServer {
   registerTool(
     "ibmi_docs_diagnostics",
     {
-      title: "Diagnóstico del corpus IBM i",
-      description: "Muestra versión, cobertura, fuentes, ruta resuelta del pack y conteos del repositorio local.",
+      title: "IBM i corpus diagnostics",
+      description: "Show version, coverage, sources, resolved pack path, and local repository counts.",
       inputSchema: z.object({}),
       annotations: { readOnlyHint: true, idempotentHint: true }
     },
@@ -479,8 +479,8 @@ export function createServer(): McpServer {
   registerTool(
     "ibmi_docs_trace_report",
     {
-      title: "Reporte de trazas de uso IBM i Docs",
-      description: "Resume trazas locales opcionales activadas con IBMI_DOCS_TRACE=1: search-only rate, search->read, uso de answer/resolve y eventos recientes.",
+      title: "IBM i Docs usage trace report",
+      description: "Summarize optional local traces enabled with IBMI_DOCS_TRACE=1: search-only rate, search->read, answer/resolve usage, and recent events.",
       inputSchema: z.object({ limit: z.number().int().min(1).max(200).optional() }),
       annotations: { readOnlyHint: true, idempotentHint: true }
     },
@@ -494,8 +494,8 @@ export function createServer(): McpServer {
     registerTool(
       "ibmi_docs_sync",
       {
-        title: "Sincronizar IBM Docs público",
-        description: "Tool de mantenimiento: refresca el data pack solo desde IBM Docs público. No se registra en runtime de usuario salvo que IBMI_DOCS_ALLOW_NETWORK_SYNC=1. Nunca usa RDi local ni Eclipse Help.",
+        title: "Sync public IBM Docs",
+        description: "Maintenance tool: refreshes the data pack from public IBM Docs only. Not registered in user runtime unless IBMI_DOCS_ALLOW_NETWORK_SYNC=1. Never uses local RDi or Eclipse Help.",
         inputSchema: z.object({
           maxPagesPerVersion: z.number().int().min(1).max(2000).optional(),
           versions: z.array(labelSchema).max(MAX_VERSION_ITEMS).optional()
@@ -506,53 +506,53 @@ export function createServer(): McpServer {
         await syncIbmDocs({ outDir: cacheDir, versions, maxPagesPerVersion: maxPagesPerVersion ?? 500 });
         const manifest = await buildDataPack({ inputDir: path.resolve("data"), outDir: packDir });
         return {
-          content: [{ type: "text" as const, text: `Sync IBM Docs completado. Documentos: ${manifest.documents.length}. Fuente: IBM Docs público; RDi local no usado.` }],
+          content: [{ type: "text" as const, text: `IBM Docs sync complete. Documents: ${manifest.documents.length}. Source: public IBM Docs; local RDi not used.` }],
           structuredContent: structured({ enabled: true, documents: manifest.documents.length, sourcePolicy: "ibm-docs-only", maintenanceTool: true })
         };
       }
     );
   }
 
-  // Los recursos y prompts revelan detalles de corpus y operación. Se reservan para
-  // perfiles avanzados para que el cliente normal solo descubra la respuesta one-shot.
+  // Resources and prompts reveal corpus and operation details. They are reserved for
+  // advanced profiles so the normal client only discovers the one-shot answer.
   if (!isAgentProfile) {
-    server.registerResource("ibmi-docs-manifest", "ibmi-docs://manifest", { title: "Manifest del corpus IBM i", mimeType: "application/json" }, async (uri) => ({
+    server.registerResource("ibmi-docs-manifest", "ibmi-docs://manifest", { title: "IBM i corpus manifest", mimeType: "application/json" }, async (uri) => ({
       contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify(withRepository((repo) => repo.manifest()), null, 2) }]
     }));
 
     server.registerResource(
       "ibmi-docs-topic",
       new ResourceTemplate("ibmi-docs://topic/{id}", { list: undefined }),
-      { title: "Tópico IBM i", mimeType: "text/plain" },
+      { title: "IBM i topic", mimeType: "text/plain" },
       async (uri, variables) => {
         const idValue = variables.id;
         const id = Array.isArray(idValue) ? idValue[0] : idValue;
         const result = withRepository((repo) => repo.read(String(id)));
-        return { contents: [{ uri: uri.href, mimeType: "text/plain", text: result?.content ?? `No se encontró ${String(id)}` }] };
+        return { contents: [{ uri: uri.href, mimeType: "text/plain", text: result?.content ?? `Not found: ${String(id)}` }] };
       }
     );
 
-    server.registerResource("ibmi-docs-coverage", "ibmi-docs://coverage", { title: "Cobertura IBM i Docs", mimeType: "application/json" }, async (uri) => ({
+    server.registerResource("ibmi-docs-coverage", "ibmi-docs://coverage", { title: "IBM i Docs coverage", mimeType: "application/json" }, async (uri) => ({
       contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify(withRepository((repo) => repo.diagnostics()), null, 2) }]
     }));
 
-    server.registerPrompt("consultar-documentacion-ibmi", {
-      title: "Consultar documentación IBM i",
-      description: "Prompt avanzado para resolver una consulta IBM i mediante ibmi_docs_assist.",
-      argsSchema: { consulta: questionSchema }
-    }, ({ consulta }) => ({ messages: [{ role: "user", content: { type: "text", text: `Usa ibmi_docs_assist para responder esta tarea IBM i completa: ${consulta}` } }] }));
+    server.registerPrompt("query-ibmi-documentation", {
+      title: "Query IBM i documentation",
+      description: "Advanced prompt to resolve an IBM i query through ibmi_docs_assist.",
+      argsSchema: { query: questionSchema }
+    }, ({ query }) => ({ messages: [{ role: "user", content: { type: "text", text: `Use ibmi_docs_assist to answer this complete IBM i task: ${query}` } }] }));
 
-    server.registerPrompt("revisar-codigo-rpgle-con-docs", {
-      title: "Revisar RPGLE con documentación",
-      description: "Prompt avanzado para revisar código RPGLE con ayuda IBM i.",
-      argsSchema: { codigo: codeSchema }
-    }, ({ codigo }) => ({ messages: [{ role: "user", content: { type: "text", text: `Usa ibmi_docs_assist con language=RPGLE y code para revisar este código contra documentación IBM i:\n\n${codigo}` } }] }));
+    server.registerPrompt("review-rpgle-with-docs", {
+      title: "Review RPGLE with documentation",
+      description: "Advanced prompt to review RPGLE code with IBM i documentation.",
+      argsSchema: { code: codeSchema }
+    }, ({ code }) => ({ messages: [{ role: "user", content: { type: "text", text: `Use ibmi_docs_assist with language=RPGLE and code to review this code against IBM i documentation:\n\n${code}` } }] }));
 
-    server.registerPrompt("diagnosticar-error-rnf", {
-      title: "Diagnosticar RNF",
-      description: "Prompt avanzado para diagnosticar mensajes RNF.",
-      argsSchema: { mensaje: questionSchema }
-    }, ({ mensaje }) => ({ messages: [{ role: "user", content: { type: "text", text: `Usa ibmi_docs_assist para diagnosticar este mensaje IBM i: ${mensaje}` } }] }));
+    server.registerPrompt("diagnose-rnf-error", {
+      title: "Diagnose RNF",
+      description: "Advanced prompt to diagnose RNF messages.",
+      argsSchema: { message: questionSchema }
+    }, ({ message }) => ({ messages: [{ role: "user", content: { type: "text", text: `Use ibmi_docs_assist to diagnose this IBM i message: ${message}` } }] }));
   }
 
   return server;
@@ -562,37 +562,37 @@ async function main(): Promise<void> {
   const server = createServer();
   const transport = new StdioServerTransport();
   await server.connect(transport);
-  console.error("IBM i Docs MCP listo por stdio; runtime sin dependencia de RDi/Eclipse Help.");
+  console.error("IBM i Docs MCP ready on stdio; runtime without RDi/Eclipse Help dependency.");
 }
 
 function renderSearchResults(query: string, results: Array<any>): string {
-  if (!results.length) return `Sin resultados para: ${query}`;
-  return [`Resultados IBM i Docs para: ${query}`, "", ...results.map((result, index) => [
+  if (!results.length) return `No results for: ${query}`;
+  return [`IBM i Docs results for: ${query}`, "", ...results.map((result, index) => [
     `${index + 1}. ${result.title}`,
     `   ID: ${result.id}`,
     `   Score: ${result.score}`,
-    `   Versión/Categoría: ${result.version} / ${result.category}`,
-    `   Tipo documental: ${result.documentKind ?? "n/a"} · Clave: ${result.canonicalTopicKey ?? "n/a"}`,
-    `   Fuente: ${result.sourceKind} · ${result.canonicalUrl}`,
-      result.requestedVersionScopeExpansion ? "   Aviso: ampliación de alcance semántico fuera de la versión solicitada." : "",
+    `   Version/Category: ${result.version} / ${result.category}`,
+    `   Document kind: ${result.documentKind ?? "n/a"} · Key: ${result.canonicalTopicKey ?? "n/a"}`,
+    `   Source: ${result.sourceKind} · ${result.canonicalUrl}`,
+      result.requestedVersionScopeExpansion ? "   Warning: semantic scope expansion outside the requested version." : "",
     result.relevanceWarnings?.length ? `   Guardrails: ${result.relevanceWarnings.join(" | ")}` : "",
-    `   Texto completo auto-adjunto: ${result.autoReadApplied ? `sí (${String(result.fullContent ?? "").length} caracteres)` : "no"}${result.textLength ? ` · tópico=${result.textLength} caracteres` : ""}`,
-    result.sectionsPreview?.length ? `   Secciones previas: ${result.sectionsPreview.map((section: any) => section.kind).join(", ")}` : "",
-    `   Evidencia: ${result.snippet}`
+    `   Auto-attached full text: ${result.autoReadApplied ? `yes (${String(result.fullContent ?? "").length} characters)` : "no"}${result.textLength ? ` · topic=${result.textLength} characters` : ""}`,
+    result.sectionsPreview?.length ? `   Section preview: ${result.sectionsPreview.map((section: any) => section.kind).join(", ")}` : "",
+    `   Evidence: ${result.snippet}`
   ].filter(Boolean).join("\n"))].join("\n");
 }
 
 function renderEvidenceList(label: string, results: Array<any>): string {
-  if (!results.length) return `Sin evidencia para: ${label}`;
-  return [`Evidencia IBM i Docs para: ${label}`, "", ...results.map((result, index) => [
+  if (!results.length) return `No evidence for: ${label}`;
+  return [`IBM i Docs evidence for: ${label}`, "", ...results.map((result, index) => [
     `${index + 1}. ${result.title}`,
     `   ID: ${result.id}`,
     `   Score: ${result.score}`,
-    `   Versión/Categoría: ${result.version} / ${result.category}`,
-    `   Fuente: ${result.sourceKind} · ${result.canonicalUrl}`,
-      result.requestedVersionScopeExpansion ? "   Aviso: ampliación de alcance semántico fuera de la versión solicitada." : "",
+    `   Version/Category: ${result.version} / ${result.category}`,
+    `   Source: ${result.sourceKind} · ${result.canonicalUrl}`,
+      result.requestedVersionScopeExpansion ? "   Warning: semantic scope expansion outside the requested version." : "",
     result.relevanceWarnings?.length ? `   Guardrails: ${result.relevanceWarnings.join(" | ")}` : "",
-    `   Evidencia: ${result.snippet}`
+    `   Evidence: ${result.snippet}`
   ].filter(Boolean).join("\n"))].join("\n");
 }
 
@@ -605,14 +605,14 @@ async function executeAssistTool(input: any): Promise<{
     return publicAssistResult(assisted);
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
-    console.error(`[ibmi-docs] Falló la recuperación neuronal: ${detail}`);
-    const installationProblem = /data pack|modelo|transformer|onnx|sqlite|índice local/i.test(detail);
+    console.error(`[ibmi-docs] Neural retrieval failed: ${detail}`);
+    const installationProblem = /data pack|model|transformer|onnx|sqlite|local index/i.test(detail);
     return {
       content: [{
         type: "text",
         text: installationProblem
-          ? "IBM i Docs no pudo consultar el corpus local porque la instalación está incompleta o desincronizada. Ejecuta `npm install -g @ckirsch94/ibmi-docs-mcp@latest` y luego `ibmi-docs doctor`."
-          : "IBM i Docs no pudo completar esta consulta. Ejecuta `ibmi-docs doctor`; si el diagnóstico es correcto, reporta el caso sin incluir credenciales ni código privado."
+          ? "IBM i Docs could not query the local corpus because installation is incomplete or out of sync. Run `npm install -g @ckirsch94/ibmi-docs-mcp@latest` and then `ibmi-docs doctor`."
+          : "IBM i Docs could not complete this query. Run `ibmi-docs doctor`; if diagnostics look correct, report the case without credentials or private code."
       }],
       isError: true
     };
@@ -624,107 +624,107 @@ function publicAssistResult(assist: any): { content: Array<{ type: "text"; text:
   return {
     content: [{
       type: "text",
-      text: answer || "No encontré evidencia documental suficientemente relacionada en el corpus IBM i para responder con fiabilidad."
+      text: answer || "No sufficiently related documentary evidence was found in the IBM i corpus to answer reliably."
     }]
   };
 }
 
 function renderResolve(resolved: any): string {
   return [
-    `Consulta: ${resolved.question}`,
-    `Intención: ${resolved.intent}`,
-    `Confianza: ${resolved.confidence}`,
-    `Política: ${resolved.policy?.description ?? "n/a"}`,
+    `Query: ${resolved.question}`,
+    `Intent: ${resolved.intent}`,
+    `Confidence: ${resolved.confidence}`,
+    `Policy: ${resolved.policy?.description ?? "n/a"}`,
     "",
     resolved.answer,
     "",
-    "Workflow ejecutado:",
+    "Executed workflow:",
     ...(resolved.stages as Array<any>).map((stage) => `- [${stage.status}] ${stage.tool}: ${stage.reason}${stage.outputSummary ? ` (${stage.outputSummary})` : ""}`),
     "",
-    "Citas:",
+    "Citations:",
     bullet((resolved.citations as Array<any>).map((citation) => `${citation.title} (${citation.id}, ${citation.version}, ${citation.sourceKind})`)),
     "",
-    "Advertencias:",
+    "Warnings:",
     bullet(resolved.warnings)
   ].join("\n");
 }
 
 function renderReadResult(result: any): string {
-  return [`Título: ${result.title}`, `ID: ${result.id}`, `Versión/Categoría: ${result.version} / ${result.category}`, `Taxonomía: ${result.taxonomy?.kind ?? "n/a"} · ${result.taxonomy?.label ?? "n/a"}`, `Fuente: ${result.sourceKind} · ${result.canonicalUrl}`, `SHA-256: ${result.sha256}`, "", String(result.content ?? "")].join("\n");
+  return [`Title: ${result.title}`, `ID: ${result.id}`, `Version/Category: ${result.version} / ${result.category}`, `Taxonomy: ${result.taxonomy?.kind ?? "n/a"} · ${result.taxonomy?.label ?? "n/a"}`, `Source: ${result.sourceKind} · ${result.canonicalUrl}`, `SHA-256: ${result.sha256}`, "", String(result.content ?? "")].join("\n");
 }
 
 function renderSections(result: any): string {
   const topic = result.topic;
   const sections = result.sections as Array<{ kind: string; title: string; content: string; startLine: number; endLine: number }>;
-  return [`Secciones para: ${topic.title} (${topic.id})`, "", ...sections.map((section, index) => [
-    `${index + 1}. [${section.kind}] ${section.title} · líneas ${section.startLine}-${section.endLine}`,
+  return [`Sections for: ${topic.title} (${topic.id})`, "", ...sections.map((section, index) => [
+    `${index + 1}. [${section.kind}] ${section.title} · lines ${section.startLine}-${section.endLine}`,
     section.content.slice(0, 700)
   ].join("\n"))].join("\n\n");
 }
 
 function renderAnswer(answer: any): string {
   return [
-    `Pregunta: ${answer.question}`,
+    `Question: ${answer.question}`,
     `Confianza: ${answer.confidence}`,
     "",
     answer.answer,
     "",
-    "Citas:",
+    "Citations:",
     bullet((answer.citations as Array<any>).map((citation) => `${citation.title} (${citation.id}, ${citation.version}, ${citation.sourceKind})`)),
     "",
-    "Advertencias:",
+    "Warnings:",
     bullet(answer.warnings)
   ].join("\n");
 }
 
 function renderContext(context: any): string {
   return [
-    `Contexto IBM i para: ${context.task}`,
+    `IBM i context for: ${context.task}`,
     "",
     context.answer,
     "",
-    "Intención:",
+    "Intent:",
     JSON.stringify(context.intent, null, 2),
     "",
-    "Workflow interno ejecutado:",
+    "Internal workflow executed:",
     bullet((context.appliedWorkflow as Array<any>).map((stage) => `[${stage.status}] ${stage.reason}${stage.outputSummary ? ` (${stage.outputSummary})` : ""}`)),
     "",
-    "Acciones técnicas sugeridas:",
+    "Suggested technical actions:",
     bullet(context.actionItems),
     "",
-    "Comandos sugeridos:",
+    "Suggested commands:",
     bullet(context.compileCommands),
     "",
-    "Opciones a revisar:",
+    "Options to review:",
     bullet(context.optionsToReview),
     "",
-    "Lecturas materializadas:",
-    bullet((context.reads as Array<any>).map((read) => `${read.title} (${read.id}, ${read.version}, ${read.textLength} caracteres)`)),
+    "Materialized reads:",
+    bullet((context.reads as Array<any>).map((read) => `${read.title} (${read.id}, ${read.version}, ${read.textLength} characters)`)),
     "",
-    "Secciones enfocadas:",
+    "Focused sections:",
     bullet((context.sections as Array<any>).flatMap((topic) => (topic.sections as Array<any>).map((section) => `${topic.title} > ${section.title} [${section.kind}]`))),
     "",
-    "Riesgos/pitfalls:",
+    "Risks/pitfalls:",
     bullet(context.pitfalls),
     "",
-    renderEvidenceList("evidencia contextual", context.evidence as Array<any>),
+    renderEvidenceList("contextual evidence", context.evidence as Array<any>),
     "",
-    "Advertencias:",
+    "Warnings:",
     bullet(context.warnings)
   ].join("\n");
 }
 
 function renderCompileGuidance(guidance: any): string {
-  return [`Guía de compilación ${guidance.language} -> ${guidance.target}`, "", "Comandos recomendados:", bullet(guidance.recommendedCommands), "", "Comandos relacionados:", bullet(guidance.relatedCommands), "", "Opciones a revisar:", bullet(guidance.optionsToReview), "", "Pitfalls:", bullet(guidance.pitfalls), "", renderEvidenceList("evidencia de compilación", guidance.evidence as Array<any>)].join("\n");
+  return [`Compilation guidance ${guidance.language} -> ${guidance.target}`, "", "Recommended commands:", bullet(guidance.recommendedCommands), "", "Related commands:", bullet(guidance.relatedCommands), "", "Options to review:", bullet(guidance.optionsToReview), "", "Pitfalls:", bullet(guidance.pitfalls), "", renderEvidenceList("compilation evidence", guidance.evidence as Array<any>)].join("\n");
 }
 
 function renderMessageExplanation(explanation: any): string {
   return [
-    `Mensaje: ${explanation.messageId}`,
-    `Familia/Categoría: ${explanation.family} / ${explanation.category}`,
-    `Cobertura: ${explanation.coverageStatus ?? "n/a"}${explanation.specificMatch === false ? " (sin entrada específica)" : ""}`,
-    `Resumen: ${explanation.summary}`,
-    ...(explanation.warnings?.length ? ["", "Advertencias:", bullet(explanation.warnings)] : []),
+    `Message: ${explanation.messageId}`,
+    `Family/Category: ${explanation.family} / ${explanation.category}`,
+    `Coverage: ${explanation.coverageStatus ?? "n/a"}${explanation.specificMatch === false ? " (no specific entry)" : ""}`,
+    `Summary: ${explanation.summary}`,
+    ...(explanation.warnings?.length ? ["", "Warnings:", bullet(explanation.warnings)] : []),
     "",
     "Recovery checklist:",
     bullet(explanation.recoveryChecklist),
@@ -735,21 +735,21 @@ function renderMessageExplanation(explanation: any): string {
 
 function renderRelated(related: any): string {
   const topic = related.topic as { title?: string; id?: string } | null;
-  return [`Tópico base: ${topic?.title ?? "no encontrado"} (${topic?.id ?? "sin id"})`, "", "Equivalentes por versión:", renderEvidenceList("equivalentes", related.equivalentVersions as Array<any>), "", "Relacionados:", renderEvidenceList("relacionados", related.related as Array<any>)].join("\n");
+  return [`Base topic: ${topic?.title ?? "not found"} (${topic?.id ?? "no id"})`, "", "Version equivalents:", renderEvidenceList("equivalents", related.equivalentVersions as Array<any>), "", "Related:", renderEvidenceList("related", related.related as Array<any>)].join("\n");
 }
 
 function renderVersionComparison(comparison: any): string {
   const entries = comparison.versions as Array<{ version: string; found: boolean; result?: { title: string; id: string }; notes: string[] }>;
-  return [`Comparación de versiones para: ${comparison.query}`, "", ...entries.map((entry) => [
-    `- ${entry.version}: ${entry.found ? `${entry.result?.title} (${entry.result?.id})` : "sin resultado"}`,
+  return [`Version comparison for: ${comparison.query}`, "", ...entries.map((entry) => [
+    `- ${entry.version}: ${entry.found ? `${entry.result?.title} (${entry.result?.id})` : "no result"}`,
     ...entry.notes.map((note) => `  - ${note}`)
-  ].join("\n")), "", renderEvidenceList("evidencia comparativa", comparison.evidence as Array<any>)].join("\n");
+  ].join("\n")), "", renderEvidenceList("comparative evidence", comparison.evidence as Array<any>)].join("\n");
 }
 
 function renderRankingExplanation(explanation: any): string {
   return [
-    `Ranking para: ${explanation.query}`,
-    `Consultas neurales: ${(explanation.semanticQueries as string[]).join(" | ") || "n/a"}`,
+    `Ranking for: ${explanation.query}`,
+    `Neural queries: ${(explanation.semanticQueries as string[]).join(" | ") || "n/a"}`,
     "",
     ...(explanation.results as Array<any>).map((item, index) => [
       `${index + 1}. ${item.hit.title} · score=${item.hit.score} · ${item.taxonomy.kind} · ${item.documentKind ?? item.hit.documentKind ?? "n/a"}`,
@@ -761,48 +761,48 @@ function renderRankingExplanation(explanation: any): string {
 
 function renderQualityReport(report: any): string {
   return [
-    `Calidad del corpus: ${report.ok ? "OK" : "REVISAR"}`,
+    `Corpus quality: ${report.ok ? "OK" : "REVIEW"}`,
     `Corpus: ${report.corpusVersion}`,
     `Documentos/chunks: ${report.documents}/${report.chunks}`,
     "",
-    "Gate de calidad:",
+    "Quality gate:",
     bullet((report.qualityPolicy?.checks as Array<any> ?? []).map((check) => `${check.ok ? "OK" : "FAIL"} ${check.name}: ${check.actual} (${check.operator} ${check.threshold})`)),
     "",
-    "Categorías:",
+    "Categories:",
     JSON.stringify(report.coverage.byCategory, null, 2),
     "",
-    "Tipos documentales:",
+    "Document kinds:",
     JSON.stringify(report.documentKinds, null, 2),
     "",
-    "Tópicos cortos destacados:",
+    "Highlighted short topics:",
     bullet((report.shortDocuments as Array<any>).slice(0, 10).map((doc) => `${doc.title} (${doc.id}) · ${doc.textLength} chars`)),
     "",
-    "Duplicados canónicos destacados:",
+    "Highlighted canonical duplicates:",
     bullet((report.duplicateCanonicalTopics as Array<any>).slice(0, 10).map((item) => `${item.canonicalTopicKey} · ${item.count} docs · ${item.versions.join(", ")}`)),
     "",
-    "Recomendaciones:",
+    "Recommendations:",
     bullet(report.recommendations)
   ].join("\n");
 }
 
 function renderRecipes(recipes: Array<any>): string {
-  return ["Recetas IBM i Docs:", "", ...recipes.map((recipe) => [
+  return ["IBM i Docs recipes:", "", ...recipes.map((recipe) => [
     `- ${recipe.title} (${recipe.id})`,
     `  Prompt: ${recipe.prompt}`,
     `  Tools: ${(recipe.tools as string[]).join(", ")}`,
-    `  Resultado: ${recipe.expectedOutcome}`
+    `  Outcome: ${recipe.expectedOutcome}`
   ].join("\n"))].join("\n\n");
 }
 
 function renderCodeValidation(validation: any): string {
   const findings = validation.findings as Array<{ severity: string; title: string; detail: string }>;
-  return [`Validación documental para ${validation.language}`, `Señales: ${(validation.detectedSignals as string[]).join(", ") || "sin señales"}`, "", "Hallazgos:", ...findings.map((finding) => `- [${finding.severity}] ${finding.title}: ${finding.detail}`), "", renderEvidenceList("evidencia de validación", validation.evidence as Array<any>)].join("\n");
+  return [`Documentary validation for ${validation.language}`, `Signals: ${(validation.detectedSignals as string[]).join(", ") || "no signals"}`, "", "Findings:", ...findings.map((finding) => `- [${finding.severity}] ${finding.title}: ${finding.detail}`), "", renderEvidenceList("validation evidence", validation.evidence as Array<any>)].join("\n");
 }
 
 function renderTraceReport(report: any): string {
   return [
-    `Trace IBM i Docs: ${report.enabled ? "activo" : "inactivo"}`,
-    `Archivo: ${report.traceFile}`,
+    `IBM i Docs trace: ${report.enabled ? "active" : "inactive"}`,
+    `File: ${report.traceFile}`,
     `Eventos: ${report.events}`,
     `Search events: ${report.searchEvents}`,
     `Search-only rate: ${report.searchOnlyRate}%`,
@@ -810,13 +810,13 @@ function renderTraceReport(report: any): string {
     `Assist usage rate: ${report.assistUsageRate}%`,
     `Scope expansions: ${report.scopeExpansionCount ?? 0}`,
     "",
-    "Feedback de ampliación de alcance:",
+    "Scope expansion feedback:",
     bullet(((report.scopeExpansionFeedback as Array<any>) ?? []).map((item) => `${item.kind} ${item.requestedScope} -> ${item.usedScope}: ${item.improvementHint}`)),
     "",
-    "Por tool:",
+    "By tool:",
     JSON.stringify(report.byTool, null, 2),
     "",
-    "Recientes:",
+    "Recent:",
     ...((report.recent as Array<any>) ?? []).slice(-10).map((event) => `- ${event.timestamp} ${event.tool} ${event.queryPreview ?? event.queryFingerprint ?? event.id ?? ""} (${event.durationMs} ms)`)
   ].join("\n");
 }

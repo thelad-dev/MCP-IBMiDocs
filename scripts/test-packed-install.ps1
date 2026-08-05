@@ -1,8 +1,8 @@
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 
-# Prueba el mismo artefacto npm que instalará un usuario final. Los assets se
-# sirven por HTTP local para validar el flujo de descarga sin depender de red.
+# Tests the same npm artifact an end user will install. Assets are
+# served over local HTTP to validate the download flow without external network.
 $root = Split-Path -Parent $PSScriptRoot
 $stamp = Get-Date -Format 'yyyyMMddHHmmss'
 $testRoot = Join-Path $root ".tmp\packed-install-$stamp"
@@ -13,13 +13,13 @@ $assetDirectory = Join-Path $root '.tmp\release-assets'
 New-Item -ItemType Directory -Force -Path $packDirectory, $prefix, $testHome | Out-Null
 
 if (-not (Test-Path -LiteralPath $assetDirectory)) {
-  throw "Primero ejecuta npm run release:assets. Falta: $assetDirectory"
+  throw "Run npm run release:assets first. Missing: $assetDirectory"
 }
 
 $tarballName = (npm pack --pack-destination $packDirectory --silent).Trim()
 $tarball = Join-Path $packDirectory $tarballName
 
-# Obtiene un puerto libre y arranca un servidor efímero sin ventana visible.
+# Acquires a free port and starts an ephemeral server without a visible window.
 $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
 $listener.Start()
 $port = ([System.Net.IPEndPoint]$listener.LocalEndpoint).Port
@@ -43,7 +43,7 @@ try {
       Start-Sleep -Milliseconds 300
     }
   }
-  if (-not $ready) { throw 'El servidor local de assets no inició.' }
+  if (-not $ready) { throw 'Local asset server did not start.' }
 
   $env:USERPROFILE = $testHome
   $env:HOME = $testHome
@@ -55,8 +55,8 @@ try {
     & (Join-Path $prefix 'ibmi-docs.cmd') --version
     & (Join-Path $prefix 'ibmi-docs.cmd') doctor
     & (Join-Path $prefix 'ibmi-docs.cmd') validate-pack
-    # La consulta ASCII evita que Windows PowerShell 5 convierta el archivo
-    # UTF-8 en mojibake. Además se valida contenido, no solo código de salida.
+    # ASCII query avoids Windows PowerShell 5 turning the UTF-8 file
+    # into mojibake. Content is validated, not just exit code.
     $answer = & (Join-Path $prefix 'ibmi-docs.cmd') assist `
       'Which IBM i command compiles ILE RPG source into a module object (*MODULE)? State the parameter that selects the source file.' `
       --language RPGLE --ibmi-version 7.6
@@ -64,7 +64,7 @@ try {
     $answerText = $answer -join "`n"
     if ($answerText.TrimStart() -notmatch '^(CRTRPGMOD Command|Create RPG Module \(CRTRPGMOD\))' `
       -or $answerText -notmatch 'SRCFILE') {
-      throw 'La instalación funciona, pero ibmi-docs assist no priorizó CRTRPGMOD con SRCFILE.'
+      throw 'Installation works, but ibmi-docs assist did not prioritize CRTRPGMOD with SRCFILE.'
     }
   } finally {
     Pop-Location
@@ -78,9 +78,9 @@ try {
     (Join-Path $testHome '.ibmi-docs-mcp\models\ibmi-docs-query-head.json')
   )
   foreach ($file in $required) {
-    if (-not (Test-Path -LiteralPath $file)) { throw "Falta artefacto instalado: $file" }
+    if (-not (Test-Path -LiteralPath $file)) { throw "Missing installed artifact: $file" }
   }
-  Write-Host "[ibmi-docs] Instalación empaquetada validada: $testRoot"
+  Write-Host "[ibmi-docs] Packed installation validated: $testRoot"
 } finally {
   if ($server -and -not $server.HasExited) { Stop-Process -Id $server.Id -Force }
 }

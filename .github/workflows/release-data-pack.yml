@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag de release existente donde subir ibmi-docs-pack.tgz"
+        description: "Existing release tag to upload ibmi-docs-pack.tgz to"
         required: true
 
 permissions:
@@ -52,7 +52,7 @@ jobs:
         run: |
           $tag = '${{ github.event.release.tag_name }}'
           if (-not $tag) { $tag = '${{ inputs.tag }}' }
-          if (-not $tag) { throw 'No se pudo resolver tag de release.' }
+          if (-not $tag) { throw 'Could not resolve release tag.' }
           "tag=$tag" >> $env:GITHUB_OUTPUT
 
       - name: Upload release asset

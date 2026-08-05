@@ -223,6 +223,7 @@ export interface AssistOptions {
   code?: string;
   depth?: AssistDepth;
   limit?: number;
+  responseLocale?: "en" | "de";
 }
 
 export interface AssistCoverage {

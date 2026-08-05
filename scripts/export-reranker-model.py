@@ -1,4 +1,4 @@
-"""Exporta el cross-encoder IBM i afinado a ONNX q8 para Node local."""
+"""Export the fine-tuned IBM i cross-encoder to q8 ONNX for local Node."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ MODEL_ID = "ibmi-docs/mmarco-minilm-ibmi-reranker-v1"
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Empaqueta el reranker IBM i afinado para Transformers.js")
+    parser = argparse.ArgumentParser(description="Package the fine-tuned IBM i reranker for Transformers.js")
     parser.add_argument("--model", type=Path, default=ROOT / ".tmp/reranker-finetune/model")
     parser.add_argument("--report", type=Path, default=ROOT / ".tmp/reranker-finetune/finetune-report.json")
     parser.add_argument("--out", type=Path, default=ROOT / "models/ibmi-reranker-finetuned-v1")
@@ -116,7 +116,7 @@ def resolve_optimum_cli() -> str:
         return str(candidate)
     discovered = shutil.which("optimum-cli")
     if not discovered:
-        raise FileNotFoundError("No se encontró optimum-cli en el entorno Python activo.")
+        raise FileNotFoundError("optimum-cli was not found in the active Python environment.")
     return discovered
 
 
@@ -134,7 +134,7 @@ def sha256(source: Path) -> str:
 
 
 def split_onnx(source: Path, part_size: int) -> list[dict[str, object]]:
-    """Fragmenta el ONNX para respetar el límite individual de GitHub."""
+    """Split ONNX to respect GitHub's per-file size limit."""
     parts: list[dict[str, object]] = []
     with source.open("rb") as stream:
         index = 0

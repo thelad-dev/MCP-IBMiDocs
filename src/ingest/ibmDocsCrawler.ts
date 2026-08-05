@@ -33,9 +33,9 @@ const USER_AGENT = "ibmi-docs-mcp-builder/0.4 (+community documentation index)";
 const DEFAULT_HTTP_TIMEOUT_MS = Number(process.env.IBMI_DOCS_HTTP_TIMEOUT_MS ?? 45_000);
 const DEFAULT_HTTP_MAX_BYTES = Number(process.env.IBMI_DOCS_HTTP_MAX_BYTES ?? 25 * 1024 * 1024);
 
-// Raíces técnicas orientadas a desarrolladores IBM i. Excluimos intencionalmente
-// contenido de IDE, Eclipse, instalación de RDi o UI, porque el MCP final será
-// consumido desde Codex/otros IDEs y no debe enseñar workflows propios de RDi.
+// Technical roots aimed at IBM i developers. We intentionally exclude IDE,
+// Eclipse, RDi installation, or UI content because the final MCP will be
+// consumed from Codex/other IDEs and must not teach RDi-specific workflows.
 const CORE_PATH_PREFIXES = [
   "ibm i > programming > control language > cl programming",
   "ibm i > programming > commands",
@@ -129,20 +129,20 @@ export async function syncIbmDocs(options: SyncIbmOptions): Promise<CorpusManife
     schemaVersion: 1,
     corpusVersion: `ibm-docs-${new Date().toISOString().slice(0, 10)}`,
     generatedAt: nowIso(),
-    description: "Snapshot complementario desde IBM Docs público para IBM i; no usa RDi ni endpoints locales.",
+    description: "Supplementary snapshot from public IBM Docs for IBM i; does not use RDi or local endpoints.",
     sources: [
       {
         id: "ibm-docs-public",
         kind: "ibm-docs",
-        name: "IBM Docs público - IBM i",
+        name: "IBM Docs public - IBM i",
         baseUrl: "https://www.ibm.com/docs/en/i",
         exportedAt: nowIso(),
         documentCount: allDocuments.length,
         failedCount: failures.length,
         notes: [
-          `Versiones objetivo: ${versions.join(", ")}`,
-          "Contenido obtenido desde endpoints públicos de IBM Docs: /api/v1/toc y /api/v1/content.",
-          "Selección enfocada en RPG/ILE RPG, CL/CLLE, DDS, SQL/Db2 for i y mensajes SQL.",
+          `Target versions: ${versions.join(", ")}`,
+          "Content fetched from public IBM Docs endpoints: /api/v1/toc and /api/v1/content.",
+          "Selection focused on RPG/ILE RPG, CL/CLLE, DDS, SQL/Db2 for i, and SQL messages.",
           ...failures.slice(0, 30)
         ]
       }
@@ -186,7 +186,7 @@ async function fetchIbmToc(version: string, rawDir: string): Promise<IbmTocNode>
   const tocUrl = `${IBM_DOCS_BASE}/api/v1/toc/i/${version}`;
   const text = await fetchTextWithRetry(tocUrl, `TOC IBM Docs ${version}`);
 
-  // Guardamos el TOC bruto como evidencia de cobertura y reproducibilidad del snapshot.
+  // Store the raw TOC as evidence of snapshot coverage and reproducibility.
   await fs.writeFile(path.join(rawDir, `toc-i-${version}.json`), text, "utf8");
   const parsed = JSON.parse(text) as { toc?: IbmTocNode };
   return parsed.toc ?? (parsed as IbmTocNode);
@@ -259,10 +259,10 @@ function balanceDeveloperTopics(topics: PlannedTopic[], maxPages: number): Plann
     buckets.set(group, bucket);
   }
 
-  // Round-robin por familia documental. Sin esto, el TOC de IBM Docs tiende a
-  // capturar primero una rama entera (p. ej. SQL) y deja RPG/CL/DDS fuera del
-  // snapshot pequeño. La mezcla es clave para agentes que responden consultas
-  // variadas como CRTRPGMOD, CLLE o DDS PF.
+  // Round-robin by document family. Without this, the IBM Docs TOC tends to
+  // capture one entire branch first (e.g. SQL) and leave RPG/CL/DDS out of a
+  // small snapshot. Mixing is key for agents answering varied queries like
+  // CRTRPGMOD, CLLE, or DDS PF.
   const groupOrder = ["ile-rpg", "cl-clle", "dds", "sql-db2-for-i", "mensajes-sql", "otros"];
   let madeProgress = true;
   while (selected.size < maxPages && madeProgress) {
@@ -307,7 +307,7 @@ async function fetchIbmTopic(
     try {
       const text = await fetchTextWithRetry(url, publicTopicUrl(topic, version), 2);
       if (looksLikeIbm404Shell(text)) {
-        lastError = "IBM Docs devolvió shell 404";
+        lastError = "IBM Docs returned 404 shell";
         continue;
       }
       html = text;
@@ -319,14 +319,14 @@ async function fetchIbmTopic(
   }
 
   if (!html) {
-    failures.push(`${publicTopicUrl(topic, version)} :: ${lastError || "sin contenido"}`);
+    failures.push(`${publicTopicUrl(topic, version)} :: ${lastError || "no content"}`);
     return null;
   }
 
   const extracted = extractDocumentContent(html);
   const text = extracted.text;
   if (text.length < 120 || foldForSearch(extracted.title) === "ibm documentation") {
-    failures.push(`${publicTopicUrl(topic, version)} :: contenido demasiado corto o shell de IBM Docs`);
+    failures.push(`${publicTopicUrl(topic, version)} :: content too short or IBM Docs shell`);
     return null;
   }
 
@@ -373,7 +373,7 @@ async function fetchTextWithRetry(url: string, label: string, attempts = 3): Pro
     }
     if (attempt < attempts) await new Promise((resolve) => setTimeout(resolve, 250 * attempt));
   }
-  throw new Error(`No se pudo leer ${label}: ${lastError || "sin respuesta"}`);
+  throw new Error(`Could not read ${label}: ${lastError || "no response"}`);
 }
 
 function buildContentUrls(topic: PlannedTopic, version: string): string[] {

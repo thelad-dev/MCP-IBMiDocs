@@ -118,8 +118,8 @@ export function embeddingModelDiagnostics(): EmbeddingModelDiagnostics {
 }
 
 export function embeddingPrefixesForModel(modelId = configuredEmbeddingModelIdentity()): { queryPrefix: string; passagePrefix: string } {
-  // La familia E5 fue entrenada con prefijos explícitos para recuperación
-  // asimétrica query -> passage; omitirlos reduce calidad semántica.
+  // The E5 family was trained with explicit prefixes for asymmetric
+  // query -> passage retrieval; omitting them reduces semantic quality.
   if (/\be5\b/i.test(modelId)) return { queryPrefix: "query: ", passagePrefix: "passage: " };
   return { queryPrefix: "", passagePrefix: "" };
 }
@@ -143,9 +143,9 @@ export function semanticPassageText(input: NeuralPassageInput, modelId = configu
 }
 
 /**
- * Representa la identidad conceptual de un documento sin mezclar el cuerpo.
- * Esta faceta permite recuperar tópicos precisos por su ruta semántica aunque
- * un manual o catálogo extenso domine el embedding del contenido completo.
+ * Represents a document's conceptual identity without mixing in the body.
+ * This facet retrieves precise topics by semantic path even when a long manual
+ * or catalog dominates the full-content embedding.
  */
 export function semanticTitlePassageText(input: NeuralPassageInput, modelId = configuredEmbeddingModelIdentity()): string {
   return semanticPassageText({
@@ -169,8 +169,8 @@ export async function embedTexts(texts: string[], options: EmbedTextOptions = {}
   const list = output.tolist() as number[][] | number[];
   const rows = Array.isArray(list[0]) ? list as number[][] : [list as number[]];
   const vectors = rows.map((row) => Float32Array.from(row));
-  // La ruta query es canónica y obligatoria: toda consulta se proyecta con la
-  // cabeza neuronal entrenada contra el corpus real. No existe ruta paralela.
+  // The query path is canonical and mandatory: every query is projected with the
+  // neural head trained against the real corpus. There is no parallel path.
   return options.kind === "query"
     ? vectors.map((vector) => applyNeuralQueryHead(vector))
     : vectors;
@@ -204,8 +204,8 @@ async function loadExtractor(options: { modelId: string; cacheDir: string; local
   extractorPromise = pipeline("feature-extraction", options.modelId, {
     dtype,
     local_files_only: options.localOnly,
-    // La arena de CPU retiene picos de memoria entre consultas largas; el MCP
-    // prioriza una huella estable porque los modelos permanecen residentes.
+    // CPU arena retains memory peaks between long queries; MCP prioritizes a
+    // stable footprint because models stay resident.
     session_options: {
       enableCpuMemArena: false,
       enableMemPattern: false

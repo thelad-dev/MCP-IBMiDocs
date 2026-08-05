@@ -9,12 +9,12 @@ const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 const SERVER_ENTRY = path.join(ROOT_DIR, "dist", "src", "server.js");
 const PACK_DIR = path.join(ROOT_DIR, "data", "pack");
 
-describe("contrato MCP público agent-first", () => {
+describe("public agent-first MCP contract", () => {
   let client: Client;
 
   beforeAll(async () => {
-    // La prueba usa stdio real para validar exactamente lo que recibe un agente
-    // externo; no invoca handlers privados ni clases del repositorio.
+    // The test uses real stdio to validate exactly what an external agent
+    // receives; it does not invoke private handlers or repository classes.
     const transport = new StdioClientTransport({
       command: process.execPath,
       args: [SERVER_ENTRY],
@@ -35,7 +35,7 @@ describe("contrato MCP público agent-first", () => {
     await client?.close();
   });
 
-  it("expone una sola tool con un esquema de entrada compacto", async () => {
+  it("exposes a single tool with a compact input schema", async () => {
     const listed = await client.listTools();
     expect(listed.tools.map((tool) => tool.name)).toEqual(["ibmi_docs_assist"]);
     const schema = listed.tools[0].inputSchema as {
@@ -46,14 +46,14 @@ describe("contrato MCP público agent-first", () => {
     expect(schema.properties?.code?.maxLength).toBe(MAX_CODE_CHARS);
   });
 
-  it("no publica recursos ni prompts de diagnóstico en el perfil de usuario", async () => {
-    // Al no anunciar esas capacidades, el protocolo responde Method not found:
-    // no existe una lista vacía decorativa que el cliente pueda intentar usar.
+  it("does not publish resources or diagnostic prompts in the user profile", async () => {
+    // Without announcing those capabilities, the protocol responds Method not found:
+    // there is no decorative empty list the client might try to use.
     await expect(client.listResources()).rejects.toThrow(/Method not found/i);
     await expect(client.listPrompts()).rejects.toThrow(/Method not found/i);
   });
 
-  it("devuelve un único texto final sin structuredContent ni telemetría interna", async () => {
+  it("returns a single final text without structuredContent or internal telemetry", async () => {
     const result = await client.callTool({
       name: "ibmi_docs_assist",
       arguments: { question: "What is the command used to invoke RLU?" }
@@ -65,19 +65,19 @@ describe("contrato MCP público agent-first", () => {
     const block = content[0] as { type: string; text?: string };
     expect(block.type).toBe("text");
     expect(block.text).toMatch(/STRRLU|Start Report Layout Utility/i);
-    expect(block.text).not.toMatch(/retrievalPlan|taskPlan|semanticScore|Resumen estructurado|Score:|ID:/i);
+    expect(block.text).not.toMatch(/retrievalPlan|taskPlan|semanticScore|Structured summary|Score:|ID:/i);
   }, 180_000);
 
-  it("declara falta de soporte en vez de responder con documentación tangencial", async () => {
+  it("declares lack of support instead of answering with tangential documentation", async () => {
     const result = await client.callTool({
       name: "ibmi_docs_assist",
-      arguments: { question: "Evalúa si una herramienta MCP debe devolver JSON o solo una respuesta final" }
+      arguments: { question: "Evaluate whether an MCP tool should return JSON or only a final answer" }
     }, undefined, { timeout: 180_000 });
     const content = (result as { content: unknown[] }).content;
     const block = content[0] as { type: string; text?: string };
 
     expect(result.structuredContent).toBeUndefined();
-    expect(block.text).toMatch(/No encontré evidencia documental suficientemente relacionada/i);
+    expect(block.text).toMatch(/No sufficiently related documentary evidence/i);
     expect(block.text).not.toMatch(/DDS8196|Workstation I\/O|SQL messages/i);
   }, 180_000);
 });

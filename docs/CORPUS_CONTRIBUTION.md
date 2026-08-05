@@ -1,10 +1,12 @@
-# Flujo de contribución de corpus
+# Corpus contribution flow
 
-Este proyecto acepta mejoras de corpus siempre que sean trazables, redistribuibles y útiles para desarrollo IBM i/AS400. No envíes endpoints locales, credenciales, dumps privados ni material cuya redistribución no puedas justificar.
+Language: **English** | [Deutsch](de/CORPUS_CONTRIBUTION.md)
 
-## Estructura esperada
+This project accepts corpus improvements when they are traceable, redistributable, and useful for IBM i/AS400 development. Do not submit local endpoints, credentials, private dumps, or material whose redistribution you cannot justify.
 
-Una contribución documental debe incluir:
+## Expected structure
+
+A documentary contribution must include:
 
 ```text
 manifest.json
@@ -12,7 +14,7 @@ raw/
 normalized/
 ```
 
-Cada documento del manifest debe traer, como mínimo:
+Each manifest document must include at minimum:
 
 - `id`
 - `title`
@@ -24,24 +26,35 @@ Cada documento del manifest debe traer, como mínimo:
 - `normalizedTextPath`
 - `sha256`
 
-## Validación local
+## Local validation
+
+### PowerShell
 
 ```powershell
-node dist/src/cli.js pack lint-contribution --input .\mi-corpus
+node dist/src/cli.js pack lint-contribution --input .\my-corpus
 node dist/src/cli.js build-pack --input data --out data/pack
 node dist/src/cli.js pack verify --pack data/pack
 npm run bench:golden
 ```
 
-## Reglas prácticas
+### Bash
 
-- No incluir `127.0.0.1`, `localhost`, `52070` ni rutas de RDi/Eclipse Help como requisitos runtime.
-- Mantener categorías existentes cuando sea posible: `ile-rpg`, `cl-clle`, `dds`, `sql-db2-for-i`, `mensajes-rnf`, `ile-cobol`, `ile-c-cpp`.
-- Preferir texto normalizado completo, no solo índice o TOC.
-- Conservar URL canónica pública cuando exista.
-- Si el documento es una redirección o página índice muy corta, marcarlo en notas o evitar que se vuelva evidencia principal.
+```bash
+node dist/src/cli.js pack lint-contribution --input ./my-corpus
+node dist/src/cli.js build-pack --input data --out data/pack
+node dist/src/cli.js pack verify --pack data/pack
+npm run bench:golden
+```
 
-## Qué revisar antes del PR
+## Practical rules
+
+- Do not include `127.0.0.1`, `localhost`, `52070`, or RDi/Eclipse Help paths as runtime requirements.
+- Keep existing categories when possible: `ile-rpg`, `cl-clle`, `dds`, `sql-db2-for-i`, `mensajes-rnf`, `ile-cobol`, `ile-c-cpp`.
+- Prefer complete normalized text, not just index or TOC.
+- Keep the public canonical URL when it exists.
+- If the document is a redirect or very short index page, note it or avoid making it primary evidence.
+
+## What to check before the PR
 
 1. `npm run build`
 2. `npm test`
@@ -49,4 +62,4 @@ npm run bench:golden
 4. `npm run pack:validate`
 5. `npm run bench:golden`
 
-Si el benchmark cae, incluye la explicación y las queries afectadas. Los agentes odian las regresiones silenciosas; y nosotros también, solo que con café.
+If the benchmark drops, include the explanation and affected queries. Agents hate silent regressions; so do we, just with coffee.

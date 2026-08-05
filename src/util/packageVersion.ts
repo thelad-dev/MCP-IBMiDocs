@@ -5,8 +5,8 @@ import { fileURLToPath } from "node:url";
 const PACKAGE_NAME = "@ckirsch94/ibmi-docs-mcp";
 
 export function loadPackageVersion(fromUrl = import.meta.url): string {
-  // El CLI y el servidor MCP deben reportar la versión real publicada/instalada.
-  // Buscamos hacia arriba para funcionar igual desde src/ con tsx y desde dist/src/ en npm.
+  // The CLI and MCP server must report the actual published/installed version.
+  // Walk upward so this works from src/ with tsx and from dist/src/ in npm.
   let currentDir = path.dirname(fileURLToPath(fromUrl));
   for (let depth = 0; depth < 6; depth += 1) {
     const packageJsonPath = path.join(currentDir, "package.json");
@@ -17,7 +17,7 @@ export function loadPackageVersion(fromUrl = import.meta.url): string {
           return packageJson.version;
         }
       } catch {
-        // Si el package.json encontrado no es legible, continuamos subiendo directorios.
+        // If the package.json found is unreadable, keep walking up directories.
       }
     }
     const parentDir = path.dirname(currentDir);

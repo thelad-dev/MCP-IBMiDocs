@@ -1,7 +1,7 @@
 /**
- * Límites defensivos del contrato público. Evitan que una invocación MCP
- * accidentalmente masiva multiplique el texto en varias perspectivas y agote
- * la memoria antes de que el tokenizer aplique su truncamiento por tokens.
+ * Defensive limits for the public contract. They prevent an accidentally large
+ * MCP invocation from multiplying text across perspectives and exhausting memory
+ * before the tokenizer applies its token truncation.
  */
 export const MAX_QUESTION_CHARS = 16_000;
 export const MAX_CODE_CHARS = 100_000;
@@ -14,6 +14,6 @@ export function assertInputLength(value: unknown, label: string, maxChars: numbe
   if (value === undefined || value === null) return;
   const length = String(value).length;
   if (length > maxChars) {
-    throw new Error(`${label} excede el máximo permitido de ${maxChars} caracteres (recibidos: ${length}).`);
+    throw new Error(`${label} exceeds the maximum allowed ${maxChars} characters (received: ${length}).`);
   }
 }

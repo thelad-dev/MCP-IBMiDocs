@@ -10,20 +10,38 @@ import { CorpusRepository } from "./repository/CorpusRepository.js";
 import { archiveDataPack, installDataPack, installLatestDataPack, lintContribution, listCandidatePacks, verifyDataPack } from "./pack/dataPack.js";
 import { loadPackageVersion } from "./util/packageVersion.js";
 import { defaultUserPackDir, resolvePackDir } from "./util/paths.js";
+import { getLocale, resolveLocale, setLocale, t } from "./util/i18n.js";
+
+function parseEarlyLocale(argv: string[]): string | undefined {
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+    if (arg === "--locale" && argv[index + 1]) return argv[index + 1];
+    if (arg?.startsWith("--locale=")) return arg.slice("--locale=".length);
+  }
+  return undefined;
+}
+
+setLocale(resolveLocale({ cliLocale: parseEarlyLocale(process.argv) }));
+
+const assistLocale = () => ({ responseLocale: getLocale() });
 
 const program = new Command();
 program
   .name("ibmi-docs")
-  .description("CLI de construcción, validación y consulta del corpus local para MCP IBM i Docs.")
-  .version(loadPackageVersion());
+  .description(t("cli.commands.program.description"))
+  .version(loadPackageVersion())
+  .option("--locale <locale>", t("cli.options.locale"), (value) => {
+    setLocale(resolveLocale({ cliLocale: value }));
+    return value;
+  });
 
 program
   .command("export-rdi", { hidden: process.env.IBMI_DOCS_ENABLE_INTERNAL !== "1" })
-  .description("Exporta contenido completo desde un endpoint Eclipse/RDi Help temporal. Uso interno de construcción, no runtime.")
-  .requiredOption("--base-url <url>", "Base URL temporal de Eclipse/RDi Help, por ejemplo http://<host>:<puerto>/help")
-  .option("--out <dir>", "Directorio de salida", "data/rdi-export")
-  .option("--max-topics <n>", "Máximo de nodos/tópicos de TOC a recorrer", "30000")
-  .option("--concurrency <n>", "Descargas paralelas", "8")
+  .description(t("cli.commands.export_rdi.description"))
+  .requiredOption("--base-url <url>", t("cli.options.base_url"))
+  .option("--out <dir>", t("cli.options.out"), "data/rdi-export")
+  .option("--max-topics <n>", t("cli.options.max_topics"), "30000")
+  .option("--concurrency <n>", t("cli.options.concurrency"), "8")
   .action(async (opts) => {
     const manifest = await exportRdiInternal({
       baseUrl: String(opts.baseUrl),
@@ -31,16 +49,16 @@ program
       maxTopics: Number(opts.maxTopics),
       concurrency: Number(opts.concurrency)
     });
-    console.error(`Exportación RDi completada: ${manifest.documents.length} documentos en ${opts.out}`);
+    console.error(t("cli.messages.export_rdi_complete", { count: manifest.documents.length, out: opts.out }));
   });
 
 program
   .command("sync-ibm")
-  .description("Sincroniza documentación pública IBM Docs. No usa RDi ni endpoints locales.")
-  .option("--out <dir>", "Directorio de salida", "data/ibm-docs-cache")
-  .option("--versions <list>", "Versiones IBM i separadas por coma", "7.3.0,7.4.0,7.5.0,7.6.0")
-  .option("--max-pages-per-version <n>", "Límite de páginas por versión", "500")
-  .option("--concurrency <n>", "Descargas paralelas", "5")
+  .description(t("cli.commands.sync_ibm.description"))
+  .option("--out <dir>", t("cli.options.out"), "data/ibm-docs-cache")
+  .option("--versions <list>", t("cli.options.versions"), "7.3.0,7.4.0,7.5.0,7.6.0")
+  .option("--max-pages-per-version <n>", t("cli.options.max_pages_per_version"), "500")
+  .option("--concurrency <n>", t("cli.options.concurrency"), "5")
   .action(async (opts) => {
     const versions = String(opts.versions).split(",").map((value) => value.trim()).filter(Boolean);
     const manifest = await syncIbmDocs({
@@ -49,36 +67,36 @@ program
       maxPagesPerVersion: Number(opts.maxPagesPerVersion),
       concurrency: Number(opts.concurrency)
     });
-    console.error(`Sync IBM Docs completado: ${manifest.documents.length} documentos en ${opts.out}`);
+    console.error(t("cli.messages.sync_ibm_complete", { count: manifest.documents.length, out: opts.out }));
   });
 
 program
   .command("build-pack")
-  .description("Construye data/pack con HTML, texto normalizado, manifest y vectores semánticos locales.")
-  .option("--input <dir>", "Directorio base con rdi-export e ibm-docs-cache", "data")
-  .option("--out <dir>", "Directorio final del data pack", "data/pack")
+  .description(t("cli.commands.build_pack.description"))
+  .option("--input <dir>", t("cli.options.input"), "data")
+  .option("--out <dir>", t("cli.options.out"), "data/pack")
   .action(async (opts) => {
     const manifest = await buildDataPack({ inputDir: String(opts.input), outDir: String(opts.out) });
-    console.error(`Data pack construido: ${manifest.documents.length} documentos en ${opts.out}`);
+    console.error(t("cli.messages.build_pack_complete", { count: manifest.documents.length, out: opts.out }));
   });
 
 program
   .command("diagnostics")
-  .description("Muestra diagnóstico del corpus local resuelto.")
-  .option("--pack <dir>", "Ruta explícita del data pack")
+  .description(t("cli.commands.diagnostics.description"))
+  .option("--pack <dir>", t("cli.options.pack"))
   .action((opts) => withRepo(String(opts.pack ?? ""), (repo, resolution) => printJson({ ...repo.diagnostics(), packResolution: resolution })));
 
 program
   .command("search")
-  .description("Busca documentación desde la CLI.")
-  .argument("<query>", "Consulta técnica")
-  .option("--pack <dir>", "Ruta explícita del data pack")
-  .option("--category <category>", "Categoría")
-  .option("--ibmi-version <version>", "Versión IBM i")
-  .option("--release <version>", "Alias de --ibmi-version")
-  .option("--limit <n>", "Límite", "8")
-  .option("--auto-read", "Adjunta contenido completo para resultados fuertes")
-  .option("--sections", "Incluye vista previa de secciones")
+  .description(t("cli.commands.search.description"))
+  .argument("<query>", t("cli.commands.search.argument"))
+  .option("--pack <dir>", t("cli.options.pack"))
+  .option("--category <category>", t("cli.options.category"))
+  .option("--ibmi-version <version>", t("cli.options.ibmi_version"))
+  .option("--release <version>", t("cli.options.release"))
+  .option("--limit <n>", t("cli.options.limit"), "8")
+  .option("--auto-read", t("cli.options.auto_read"))
+  .option("--sections", t("cli.options.sections"))
   .action(async (query, opts) => withRepoAsync(String(opts.pack ?? ""), async (repo) => printJson(await repo.search({
     query,
     category: opts.category,
@@ -90,53 +108,54 @@ program
 
 program
   .command("read")
-  .description("Lee un tópico por ID.")
-  .argument("<id>", "ID de documento")
-  .option("--pack <dir>", "Ruta explícita del data pack")
+  .description(t("cli.commands.read.description"))
+  .argument("<id>", t("cli.commands.read.argument"))
+  .option("--pack <dir>", t("cli.options.pack"))
   .action((id, opts) => withRepo(String(opts.pack ?? ""), (repo) => {
     const result = repo.read(id);
-    if (!result) throw new Error(`No se encontró ${id}`);
+    if (!result) throw new Error(t("cli.errors.topic_not_found", { id }));
     console.log(result.content);
   }));
 
 program
   .command("sections")
-  .description("Extrae secciones estructurales de un tópico.")
-  .argument("<id>", "ID de documento")
-  .option("--pack <dir>", "Ruta explícita del data pack")
+  .description(t("cli.commands.sections.description"))
+  .argument("<id>", t("cli.commands.read.argument"))
+  .option("--pack <dir>", t("cli.options.pack"))
   .action((id, opts) => withRepo(String(opts.pack ?? ""), (repo) => printJson(repo.sections(id))));
 
 program
   .command("answer")
-  .description("Alias de assist: genera respuesta autocontenida con recuperación neuronal local.")
-  .argument("<question>", "Pregunta técnica")
-  .option("--pack <dir>", "Ruta explícita del data pack")
-  .option("--language <language>", "Lenguaje/tecnología")
-  .option("--ibmi-version <version>", "Versión IBM i")
-  .option("--release <version>", "Alias de --ibmi-version")
-  .option("--category <category>", "Categoría")
-  .option("--limit <n>", "Límite", "5")
+  .description(t("cli.commands.answer.description"))
+  .argument("<question>", t("cli.commands.answer.argument"))
+  .option("--pack <dir>", t("cli.options.pack"))
+  .option("--language <language>", t("cli.options.language"))
+  .option("--ibmi-version <version>", t("cli.options.ibmi_version"))
+  .option("--release <version>", t("cli.options.release"))
+  .option("--category <category>", t("cli.options.category"))
+  .option("--limit <n>", t("cli.options.limit"), "5")
   .action(async (question, opts) => withRepoAsync(String(opts.pack ?? ""), async (repo) => printJson(await repo.assist({
     question,
     language: opts.language,
     version: getIbmVersion(opts),
     category: opts.category,
-    limit: Number(opts.limit)
+    limit: Number(opts.limit),
+    ...assistLocale()
   }))));
 
 program
   .command("assist")
-  .description("Tool/CLI principal de una sola llamada: devuelve únicamente la respuesta técnica final.")
-  .argument("<question>", "Pregunta o tarea técnica IBM i")
-  .option("--pack <dir>", "Ruta explícita del data pack")
-  .option("--language <language>", "Lenguaje/tecnología")
-  .option("--ibmi-version <version>", "Versión IBM i")
-  .option("--release <version>", "Alias de --ibmi-version")
-  .option("--category <category>", "Categoría")
-  .option("--code <code>", "Código a validar documentalmente")
-  .option("--depth <depth>", "concise|standard|deep", "standard")
-  .option("--limit <n>", "Límite", "6")
-  .option("--debug-json", "Muestra el diagnóstico interno completo; por defecto imprime solo la respuesta final")
+  .description(t("cli.commands.assist.description"))
+  .argument("<question>", t("cli.commands.assist.argument"))
+  .option("--pack <dir>", t("cli.options.pack"))
+  .option("--language <language>", t("cli.options.language"))
+  .option("--ibmi-version <version>", t("cli.options.ibmi_version"))
+  .option("--release <version>", t("cli.options.release"))
+  .option("--category <category>", t("cli.options.category"))
+  .option("--code <code>", t("cli.options.code"))
+  .option("--depth <depth>", t("cli.options.depth"), "standard")
+  .option("--limit <n>", t("cli.options.limit"), "6")
+  .option("--debug-json", t("cli.options.debug_json"))
   .action(async (question, opts) => withRepoAsync(String(opts.pack ?? ""), async (repo) => {
     const result = await repo.assist({
       question,
@@ -145,100 +164,103 @@ program
       category: opts.category,
       code: opts.code,
       depth: opts.depth,
-      limit: Number(opts.limit)
+      limit: Number(opts.limit),
+      ...assistLocale()
     });
-    // La CLI comparte el contrato limpio del MCP; el JSON queda disponible
-    // únicamente cuando el operador solicita diagnóstico explícito.
     if (opts.debugJson) printJson(result);
     else process.stdout.write(`${result.answer}\n`);
   }));
 
 program
   .command("resolve")
-  .description("Alias de assist: resuelve la consulta completa con recuperación neuronal multi-vista.")
-  .argument("<question>", "Pregunta técnica")
-  .option("--pack <dir>", "Ruta explícita del data pack")
-  .option("--language <language>", "Lenguaje/tecnología")
-  .option("--ibmi-version <version>", "Versión IBM i")
-  .option("--release <version>", "Alias de --ibmi-version")
-  .option("--category <category>", "Categoría")
-  .option("--code <code>", "Código a validar documentalmente")
-  .option("--limit <n>", "Límite", "6")
+  .description(t("cli.commands.resolve.description"))
+  .argument("<question>", t("cli.commands.answer.argument"))
+  .option("--pack <dir>", t("cli.options.pack"))
+  .option("--language <language>", t("cli.options.language"))
+  .option("--ibmi-version <version>", t("cli.options.ibmi_version"))
+  .option("--release <version>", t("cli.options.release"))
+  .option("--category <category>", t("cli.options.category"))
+  .option("--code <code>", t("cli.options.code"))
+  .option("--limit <n>", t("cli.options.limit"), "6")
   .action(async (question, opts) => withRepoAsync(String(opts.pack ?? ""), async (repo) => printJson(await repo.assist({
     question,
     language: opts.language,
     version: getIbmVersion(opts),
     category: opts.category,
     code: opts.code,
-    limit: Number(opts.limit)
+    limit: Number(opts.limit),
+    ...assistLocale()
   }))));
 
 program
   .command("context")
-  .description("Alias de assist: genera contexto autocontenido con recuperación neuronal.")
-  .argument("<task>", "Tarea IBM i a resolver")
-  .option("--pack <dir>", "Ruta explícita del data pack")
-  .option("--language <language>", "Lenguaje/tecnología")
-  .option("--ibmi-version <version>", "Versión IBM i")
-  .option("--release <version>", "Alias de --ibmi-version")
-  .option("--limit <n>", "Límite", "8")
+  .description(t("cli.commands.context.description"))
+  .argument("<task>", t("cli.commands.context.argument"))
+  .option("--pack <dir>", t("cli.options.pack"))
+  .option("--language <language>", t("cli.options.language"))
+  .option("--ibmi-version <version>", t("cli.options.ibmi_version"))
+  .option("--release <version>", t("cli.options.release"))
+  .option("--limit <n>", t("cli.options.limit"), "8")
   .action(async (task, opts) => withRepoAsync(String(opts.pack ?? ""), async (repo) => printJson(await repo.assist({
     question: task,
     language: opts.language,
     version: getIbmVersion(opts),
-    limit: Number(opts.limit)
+    limit: Number(opts.limit),
+    ...assistLocale()
   }))));
 
 program
   .command("compile-guidance")
-  .description("Alias de assist: recupera guía documental de compilación con motor neuronal.")
-  .requiredOption("--language <language>", "Lenguaje/tecnología: RPGLE, SQLRPGLE, CLLE, DDS, COBOL")
-  .option("--pack <dir>", "Ruta explícita del data pack")
-  .option("--target <target>", "Objetivo: module, program, service-program, file")
-  .option("--embedded-sql", "Indica uso de SQL embebido")
-  .option("--uses-copybook", "Indica uso de /COPY, /INCLUDE o copybooks")
-  .option("--ibmi-version <version>", "Versión IBM i")
-  .option("--release <version>", "Alias de --ibmi-version")
-  .option("--limit <n>", "Límite", "8")
+  .description(t("cli.commands.compile_guidance.description"))
+  .requiredOption("--language <language>", t("cli.commands.compile_guidance.language_required"))
+  .option("--pack <dir>", t("cli.options.pack"))
+  .option("--target <target>", t("cli.options.target"))
+  .option("--embedded-sql", t("cli.options.embedded_sql"))
+  .option("--uses-copybook", t("cli.options.uses_copybook"))
+  .option("--ibmi-version <version>", t("cli.options.ibmi_version"))
+  .option("--release <version>", t("cli.options.release"))
+  .option("--limit <n>", t("cli.options.limit"), "8")
   .action(async (opts) => withRepoAsync(String(opts.pack ?? ""), async (repo) => printJson(await repo.assist({
     question: [
-      `Necesito guía de compilación IBM i para ${String(opts.language)}.`,
-      opts.target ? `Target: ${opts.target}.` : "",
-      opts.embeddedSql ? "Usa SQL embebido." : "",
-      opts.usesCopybook ? "Usa copybooks o /COPY /INCLUDE." : ""
+      t("cli.compile_guidance.question_prefix", { language: String(opts.language) }),
+      opts.target ? t("cli.compile_guidance.target", { target: opts.target }) : "",
+      opts.embeddedSql ? t("cli.compile_guidance.embedded_sql") : "",
+      opts.usesCopybook ? t("cli.compile_guidance.uses_copybook") : ""
     ].filter(Boolean).join(" "),
     language: String(opts.language),
     version: getIbmVersion(opts),
-    limit: Number(opts.limit)
+    limit: Number(opts.limit),
+    ...assistLocale()
   }))));
 
 program
   .command("explain-message")
-  .description("Alias de assist: diagnostica mensajes IBM i con recuperación neuronal.")
-  .argument("<messageId>", "ID de mensaje, por ejemplo RNF5393, CPF9898, MCH3601")
-  .option("--pack <dir>", "Ruta explícita del data pack")
-  .option("--limit <n>", "Límite", "6")
+  .description(t("cli.commands.explain_message.description"))
+  .argument("<messageId>", t("cli.commands.explain_message.argument"))
+  .option("--pack <dir>", t("cli.options.pack"))
+  .option("--limit <n>", t("cli.options.limit"), "6")
   .action(async (messageId, opts) => withRepoAsync(String(opts.pack ?? ""), async (repo) => printJson(await repo.assist({
-    question: `Diagnostica el mensaje IBM i ${messageId} con evidencia documental específica.`,
-    limit: Number(opts.limit)
+    question: t("cli.explain_message.question", { messageId }),
+    limit: Number(opts.limit),
+    ...assistLocale()
   }))));
 
 program
   .command("related")
-  .description("Busca equivalentes por versión y documentos vecinos equivalente a ibmi_docs_related.")
-  .argument("<id>", "ID de documento")
-  .option("--pack <dir>", "Ruta explícita del data pack")
-  .option("--limit <n>", "Límite", "8")
+  .description(t("cli.commands.related.description"))
+  .argument("<id>", t("cli.commands.read.argument"))
+  .option("--pack <dir>", t("cli.options.pack"))
+  .option("--limit <n>", t("cli.options.limit"), "8")
   .action((id, opts) => withRepo(String(opts.pack ?? ""), (repo) => printJson(repo.related(id, { limit: Number(opts.limit) }))));
 
 program
   .command("compare-versions")
-  .description("Compara un tópico entre releases equivalente a ibmi_docs_compare_versions.")
-  .argument("<query>", "Consulta técnica")
-  .requiredOption("--versions <list>", "Versiones separadas por coma, por ejemplo 7.3,7.4,7.5,7.6")
-  .option("--pack <dir>", "Ruta explícita del data pack")
-  .option("--category <category>", "Categoría")
-  .option("--limit <n>", "Límite", "5")
+  .description(t("cli.commands.compare_versions.description"))
+  .argument("<query>", t("cli.commands.search.argument"))
+  .requiredOption("--versions <list>", t("cli.commands.compare_versions.versions_required"))
+  .option("--pack <dir>", t("cli.options.pack"))
+  .option("--category <category>", t("cli.options.category"))
+  .option("--limit <n>", t("cli.options.limit"), "5")
   .action(async (query, opts) => withRepoAsync(String(opts.pack ?? ""), async (repo) => {
     const versions = parseList(String(opts.versions));
     const entries = [];
@@ -251,7 +273,9 @@ program
         version,
         found: Boolean(top),
         result: top,
-        notes: top ? [`Top neural: ${top.title} [${top.version}/${top.category}]`] : ["Sin evidencia vectorial."]
+        notes: top
+          ? [t("cli.compare_versions.top_neural", { title: top.title, version: top.version, category: top.category })]
+          : [t("cli.compare_versions.no_evidence")]
       });
     }
     printJson({ query, versions: entries, evidence });
@@ -259,31 +283,32 @@ program
 
 program
   .command("validate-code-context")
-  .description("Valida código IBM i contra el corpus equivalente a ibmi_docs_validate_code_context.")
-  .requiredOption("--language <language>", "Lenguaje/tecnología")
-  .option("--code <code>", "Código inline a validar")
-  .option("--code-file <file>", "Archivo de código a validar")
-  .option("--pack <dir>", "Ruta explícita del data pack")
-  .option("--limit <n>", "Límite", "8")
+  .description(t("cli.commands.validate_code_context.description"))
+  .requiredOption("--language <language>", t("cli.options.language"))
+  .option("--code <code>", t("cli.options.code"))
+  .option("--code-file <file>", t("cli.options.code_file"))
+  .option("--pack <dir>", t("cli.options.pack"))
+  .option("--limit <n>", t("cli.options.limit"), "8")
   .action(async (opts) => {
     const code = await readCodeInput(opts);
     await withRepoAsync(String(opts.pack ?? ""), async (repo) => printJson(await repo.assist({
-      question: `Valida este código ${String(opts.language)} contra documentación IBM i y reporta hallazgos accionables.`,
+      question: t("cli.validate_code_context.question", { language: String(opts.language) }),
       language: String(opts.language),
       code,
-      limit: Number(opts.limit)
+      limit: Number(opts.limit),
+      ...assistLocale()
     })));
   });
 
 program
   .command("explain-ranking")
-  .description("Explica por qué ganó cada resultado de búsqueda.")
-  .argument("<query>", "Consulta técnica")
-  .option("--pack <dir>", "Ruta explícita del data pack")
-  .option("--category <category>", "Categoría")
-  .option("--ibmi-version <version>", "Versión IBM i")
-  .option("--release <version>", "Alias de --ibmi-version")
-  .option("--top <n>", "Cantidad de resultados", "5")
+  .description(t("cli.commands.explain_ranking.description"))
+  .argument("<query>", t("cli.commands.search.argument"))
+  .option("--pack <dir>", t("cli.options.pack"))
+  .option("--category <category>", t("cli.options.category"))
+  .option("--ibmi-version <version>", t("cli.options.ibmi_version"))
+  .option("--release <version>", t("cli.options.release"))
+  .option("--top <n>", t("cli.options.top"), "5")
   .action(async (query, opts) => withRepoAsync(String(opts.pack ?? ""), async (repo) => printJson(await repo.explainRanking({
     query,
     category: opts.category,
@@ -293,27 +318,27 @@ program
 
 program
   .command("report-query")
-  .description("Genera un reporte reproducible para depurar búsquedas/ranking y abrir issues de contribución.")
-  .argument("<query>", "Consulta técnica que dio mal resultado")
-  .option("--pack <dir>", "Ruta explícita del data pack")
-  .option("--category <category>", "Categoría")
-  .option("--ibmi-version <version>", "Versión IBM i")
-  .option("--release <version>", "Alias de --ibmi-version")
-  .option("--expected-title <title>", "Título esperado o fragmento")
-  .option("--expected-id <id>", "ID esperado")
-  .option("--notes <text>", "Notas del reportante")
-  .option("--limit <n>", "Límite", "8")
-  .option("--out <file>", "Escribe el issue Markdown en un archivo")
+  .description(t("cli.commands.report_query.description"))
+  .argument("<query>", t("cli.commands.search.argument"))
+  .option("--pack <dir>", t("cli.options.pack"))
+  .option("--category <category>", t("cli.options.category"))
+  .option("--ibmi-version <version>", t("cli.options.ibmi_version"))
+  .option("--release <version>", t("cli.options.release"))
+  .option("--expected-title <title>", t("cli.options.expected_title"))
+  .option("--expected-id <id>", t("cli.options.expected_id"))
+  .option("--notes <text>", t("cli.options.notes"))
+  .option("--limit <n>", t("cli.options.limit"), "8")
+  .option("--out <file>", t("cli.options.out"))
   .action(async (query, opts) => {
     const report = await withRepoAsync(String(opts.pack ?? ""), async (repo) => repo.reportQuery({
-        query,
-        category: opts.category,
-        version: getIbmVersion(opts),
-        expectedTitle: opts.expectedTitle,
-        expectedId: opts.expectedId,
-        notes: opts.notes,
-        limit: Number(opts.limit)
-      }));
+      query,
+      category: opts.category,
+      version: getIbmVersion(opts),
+      expectedTitle: opts.expectedTitle,
+      expectedId: opts.expectedId,
+      notes: opts.notes,
+      limit: Number(opts.limit)
+    }));
     if (opts.out) {
       const outFile = path.resolve(String(opts.out));
       await fs.mkdir(path.dirname(outFile), { recursive: true });
@@ -324,8 +349,8 @@ program
 
 program
   .command("validate-pack")
-  .description("Valida integridad del data pack local.")
-  .option("--pack <dir>", "Ruta explícita del data pack")
+  .description(t("cli.commands.validate_pack.description"))
+  .option("--pack <dir>", t("cli.options.pack"))
   .action((opts) => withRepo(String(opts.pack ?? ""), (repo) => {
     const diagnostics = repo.packDiagnostics();
     printJson(diagnostics);
@@ -334,19 +359,19 @@ program
 
 program
   .command("doctor")
-  .description("Diagnóstico rápido de instalación CLI/MCP: ruta de pack, integridad y política anti-RDi runtime.")
-  .option("--pack <dir>", "Ruta explícita del data pack")
+  .description(t("cli.commands.doctor.description"))
+  .option("--pack <dir>", t("cli.options.pack"))
   .action((opts) => withRepo(String(opts.pack ?? ""), (repo, resolution) => {
     const pack = repo.packDiagnostics();
-    printJson({ ok: pack.ok, packResolution: resolution, pack, runtimePolicy: "Sin RDi, sin Eclipse Help, sin endpoint local de RDi" });
+    printJson({ ok: pack.ok, packResolution: resolution, pack, runtimePolicy: t("cli.doctor.runtime_policy") });
     if (!pack.ok) process.exitCode = 1;
   }));
 
 program
   .command("quality-report")
-  .description("Reporte de calidad del corpus: tópicos cortos, duplicados, cobertura y recomendaciones.")
-  .option("--pack <dir>", "Ruta explícita del data pack")
-  .option("--fail-on-not-ok", "Termina con exit code 1 si qualityReport.ok=false")
+  .description(t("cli.commands.quality_report.description"))
+  .option("--pack <dir>", t("cli.options.pack"))
+  .option("--fail-on-not-ok", t("cli.options.fail_on_not_ok"))
   .action((opts) => withRepo(String(opts.pack ?? ""), (repo) => {
     const report = repo.qualityReport();
     printJson(report);
@@ -355,17 +380,17 @@ program
 
 program
   .command("recipes")
-  .description("Muestra recetas/prompts útiles para agentes y contribuidores.")
-  .option("--pack <dir>", "Ruta explícita del data pack")
+  .description(t("cli.commands.recipes.description"))
+  .option("--pack <dir>", t("cli.options.pack"))
   .action((opts) => withRepo(String(opts.pack ?? ""), (repo) => printJson(repo.recipes())));
 
 program
   .command("trace-report")
-  .description("Resume trazas opcionales de uso activadas con IBMI_DOCS_TRACE=1.")
-  .option("--pack <dir>", "Ruta explícita del data pack")
-  .option("--limit <n>", "Eventos recientes", "30")
-  .option("--format <format>", "json|markdown", "json")
-  .option("--out <file>", "Escribe el reporte en archivo")
+  .description(t("cli.commands.trace_report.description"))
+  .option("--pack <dir>", t("cli.options.pack"))
+  .option("--limit <n>", t("cli.commands.trace_report.recent_events"), "30")
+  .option("--format <format>", t("cli.options.format"), "json")
+  .option("--out <file>", t("cli.options.out"))
   .action(async (opts) => {
     const report = withRepo(String(opts.pack ?? ""), (repo) => repo.traceReport(Number(opts.limit)));
     const format = String(opts.format ?? "json").toLowerCase();
@@ -375,16 +400,15 @@ program
       await fs.mkdir(path.dirname(outFile), { recursive: true });
       await fs.writeFile(outFile, payload, "utf8");
     }
-    if (format === "markdown") console.log(payload);
-    else console.log(payload);
+    console.log(payload);
   });
 
 program
   .command("setup")
-  .description("Wizard no interactivo: valida instalación, pack, smoke queries y genera config Codex opcional.")
-  .option("--pack <dir>", "Ruta del data pack", defaultUserPackDir())
-  .option("--print-codex", "Incluye bloque TOML para Codex")
-  .option("--quality-gate <mode>", "Control de quality-report: off|warn|fail", "warn")
+  .description(t("cli.commands.setup.description"))
+  .option("--pack <dir>", t("cli.options.pack"), defaultUserPackDir())
+  .option("--print-codex", t("cli.options.print_codex"))
+  .option("--quality-gate <mode>", t("cli.options.quality_gate"), "warn")
   .action(async (opts) => {
     const packDir = String(opts.pack);
     const verified = await verifyDataPack(packDir);
@@ -395,19 +419,18 @@ program
     if (verified.ok) {
       await withRepoAsync(packDir, async (repo) => {
         for (const smoke of smokeCases()) {
-          // El setup valida la misma ruta one-shot que consumirá el agente MCP;
-          // no usa una API interna distinta que pueda ocultar fallos end-to-end.
           const result = await repo.assist({
             question: smoke.question,
             language: smoke.language,
             depth: "concise",
-            limit: 3
+            limit: 3,
+            ...assistLocale()
           });
           const ok = result.relevance.supported && smoke.ok(result.answer);
           checks.push({
             name: `smoke:${smoke.id}`,
             ok,
-            detail: result.answer.replace(/\s+/g, " ").slice(0, 180) || "sin respuesta"
+            detail: result.answer.replace(/\s+/g, " ").slice(0, 180) || t("cli.setup.no_answer")
           });
         }
         const quality = repo.qualityReport();
@@ -416,7 +439,10 @@ program
           checks.push({
             name: "quality-report",
             ok: quality.ok || qualityMode === "warn",
-            detail: quality.ok ? "ok" : `warning: quality-report ok=false; stubs=${quality.documentKinds.stub}; sparse=${quality.sparseCategories.map((item) => item.category).join(",") || "n/a"}`
+            detail: quality.ok ? "ok" : t("cli.setup.quality_warning", {
+              stubs: quality.documentKinds.stub,
+              sparse: quality.sparseCategories.map((item) => item.category).join(",") || "n/a"
+            })
           });
         }
       });
@@ -433,20 +459,20 @@ program
 
 program
   .command("codex-config")
-  .description("Genera bloque TOML para instalar este MCP en Codex.")
-  .option("--pack <dir>", "Ruta del data pack", defaultUserPackDir())
-  .option("--command <path>", "Ruta de node", process.execPath)
-  .option("--server <path>", "Ruta del server compilado", defaultServerPath())
-  .option("--cwd <dir>", "Directorio de trabajo", path.dirname(defaultServerPath()))
+  .description(t("cli.commands.codex_config.description"))
+  .option("--pack <dir>", t("cli.options.pack"), defaultUserPackDir())
+  .option("--command <path>", t("cli.options.command"), process.execPath)
+  .option("--server <path>", t("cli.options.server"), defaultServerPath())
+  .option("--cwd <dir>", t("cli.options.cwd"), path.dirname(defaultServerPath()))
   .action((opts) => {
     console.log(renderCodexConfig({ command: opts.command, server: opts.server, cwd: opts.cwd, pack: opts.pack }));
   });
 
-const pack = program.command("pack").description("Gestión de data packs externos/release assets.");
+const pack = program.command("pack").description(t("cli.commands.pack.description"));
 pack
   .command("verify")
-  .description("Verifica manifest, SQLite y política anti-endpoint local de un data pack.")
-  .option("--pack <dir>", "Ruta del pack", defaultUserPackDir())
+  .description(t("cli.commands.pack_verify.description"))
+  .option("--pack <dir>", t("cli.options.pack"), defaultUserPackDir())
   .action(async (opts) => {
     const result = await verifyDataPack(String(opts.pack));
     printJson(result);
@@ -455,18 +481,18 @@ pack
 
 pack
   .command("list")
-  .description("Lista data packs candidatos bajo un directorio raíz.")
-  .option("--root <dir>", "Directorio raíz", path.dirname(defaultUserPackDir()))
+  .description(t("cli.commands.pack_list.description"))
+  .option("--root <dir>", t("cli.options.root"), path.dirname(defaultUserPackDir()))
   .action(async (opts) => printJson(await listCandidatePacks(String(opts.root))));
 
 pack
   .command("install")
-  .description("Instala un data pack desde directorio local, .tar/.tgz o URL de release asset.")
-  .option("--from <source>", "Directorio, .tgz/.tar o URL")
-  .option("--latest", "Instala el data pack del release público más reciente")
-  .option("--out <dir>", "Destino", defaultUserPackDir())
+  .description(t("cli.commands.pack_install.description"))
+  .option("--from <source>", t("cli.options.from"))
+  .option("--latest", t("cli.options.latest"))
+  .option("--out <dir>", t("cli.options.out"), defaultUserPackDir())
   .action(async (opts) => {
-    if (!opts.from && !opts.latest) throw new Error("Indica --from <source> o --latest.");
+    if (!opts.from && !opts.latest) throw new Error(t("cli.errors.pack_install_source"));
     try {
       const result = opts.latest
         ? await installLatestDataPack({ outDir: String(opts.out) })
@@ -479,8 +505,8 @@ pack
 
 pack
   .command("update")
-  .description("Actualiza el data pack local desde el release público más reciente o desde IBMI_DOCS_PACK_LATEST_URL.")
-  .option("--out <dir>", "Destino", defaultUserPackDir())
+  .description(t("cli.commands.pack_update.description"))
+  .option("--out <dir>", t("cli.options.out"), defaultUserPackDir())
   .action(async (opts) => {
     const result = await installLatestDataPack({ outDir: String(opts.out) });
     printJson(result);
@@ -488,9 +514,9 @@ pack
 
 pack
   .command("archive")
-  .description("Crea un release asset .tgz desde un data pack local.")
-  .option("--pack <dir>", "Ruta del pack", "data/pack")
-  .option("--out <file>", "Archivo .tgz", "dist/ibmi-docs-pack.tgz")
+  .description(t("cli.commands.pack_archive.description"))
+  .option("--pack <dir>", t("cli.options.pack"), "data/pack")
+  .option("--out <file>", t("cli.options.out"), "dist/ibmi-docs-pack.tgz")
   .action(async (opts) => {
     const result = await archiveDataPack({ packDir: String(opts.pack), outFile: String(opts.out) });
     printJson(result);
@@ -498,8 +524,8 @@ pack
 
 pack
   .command("lint-contribution")
-  .description("Valida una contribución de corpus antes de abrir PR o construir pack.")
-  .requiredOption("--input <dir>", "Directorio con manifest.json, raw/ y normalized/")
+  .description(t("cli.commands.pack_lint_contribution.description"))
+  .requiredOption("--input <dir>", t("cli.commands.pack_lint_contribution.input_required"))
   .action(async (opts) => {
     const result = await lintContribution(String(opts.input));
     printJson(result);
@@ -536,7 +562,7 @@ function parseList(value: string): string[] {
 
 async function exportRdiInternal(options: { baseUrl: string; outDir: string; maxTopics: number; concurrency: number }) {
   if (process.env.IBMI_DOCS_ENABLE_INTERNAL !== "1") {
-    throw new Error("export-rdi es una herramienta interna de bootstrap. Define IBMI_DOCS_ENABLE_INTERNAL=1 si estás construyendo el corpus del proyecto.");
+    throw new Error(t("cli.errors.export_rdi_internal"));
   }
   const { exportRdiHelp } = await import("./ingest/rdiExporter.js");
   return exportRdiHelp(options);
@@ -546,25 +572,25 @@ function smokeCases(): Array<{ id: string; question: string; language?: string; 
   return [
     {
       id: "CRTRPGMOD",
-      question: "¿Cómo compilo un miembro fuente RPGLE para crear un módulo?",
+      question: t("cli.smoke.crtrpgmod.question"),
       language: "RPGLE",
       ok: (answer) => /CRTRPGMOD|Create RPG Module/i.test(answer)
     },
     {
       id: "RNF5393",
-      question: "Diagnostica RNF5393 en una compilación RPGLE.",
+      question: t("cli.smoke.rnf5393.question"),
       language: "RPGLE",
       ok: (answer) => /RNF5393|CLEAR \*ALL|RESET \*ALL/i.test(answer)
     },
     {
       id: "SND-MSG",
-      question: "¿Cómo envío un mensaje al joblog desde RPGLE?",
+      question: t("cli.smoke.snd_msg.question"),
       language: "RPGLE",
       ok: (answer) => /SND-MSG|Send a Message to the Joblog/i.test(answer)
     },
     {
       id: "SQLRPGLE",
-      question: "¿Cómo compilo SQLRPGLE con SQL embebido y copybooks?",
+      question: t("cli.smoke.sqlrpgle.question"),
       language: "SQLRPGLE",
       ok: (answer) => /CRTSQLRPGI|embedded SQL|SQL embebido|precompiler|RPGPPOPT|\/COPY|\/INCLUDE/i.test(answer)
     }
@@ -576,8 +602,8 @@ function formatPackInstallError(error: unknown): string {
   if (/HTTP 404|Not Found/i.test(message)) {
     return [
       message,
-      "No se encontró el release asset público ibmi-docs-pack.tgz.",
-      "Alternativas: publica el asset con el workflow de release, usa --from <directorio|tgz>, o define IBMI_DOCS_PACK_LATEST_URL con una URL válida."
+      t("cli.errors.pack_install_404_line2"),
+      t("cli.errors.pack_install_404_line3")
     ].join("\n");
   }
   return message;
@@ -586,12 +612,10 @@ function formatPackInstallError(error: unknown): string {
 async function readCodeInput(opts: Record<string, unknown>): Promise<string> {
   if (opts.codeFile) return fs.readFile(path.resolve(String(opts.codeFile)), "utf8");
   if (opts.code) return String(opts.code);
-  throw new Error("Indica --code <texto> o --code-file <archivo>.");
+  throw new Error(t("cli.errors.code_input"));
 }
 
 function renderCodexConfig(input: { command: string; server: string; cwd: string; pack: string }): string {
-  // JSON.stringify emite un string básico válido para TOML: escapa barras,
-  // comillas y controles sin aplicar el escape SQL inválido de dos apóstrofes.
   return [
     "[mcp_servers.ibmi-docs]",
     `command = ${tomlBasicString(input.command)}`,
@@ -620,35 +644,35 @@ function renderTraceReportMarkdown(report: any): string {
   const feedback = Array.isArray(report.scopeExpansionFeedback) ? report.scopeExpansionFeedback : [];
   const recent = Array.isArray(report.recent) ? report.recent : [];
   return [
-    "# IBM i Docs MCP - feedback de ampliación de alcance",
+    t("cli.trace.title"),
     "",
-    "Este reporte fue generado localmente por `ibmi-docs trace-report --format markdown`.",
-    "No se envía automáticamente a ningún servicio. Revisa nombres internos antes de publicarlo.",
+    t("cli.trace.intro_line1"),
+    t("cli.trace.intro_line2"),
     "",
-    "## Resumen",
+    t("cli.trace.summary"),
     "",
-    `- Trace activo: ${report.enabled ? "sí" : "no"}`,
-    `- Archivo de traza: ${report.traceFile}`,
-    `- Eventos analizados: ${report.events}`,
-    `- Ampliaciones de alcance: ${report.scopeExpansionCount ?? 0}`,
-    `- Por tipo: ${JSON.stringify(report.scopeExpansionByKind ?? {})}`,
-    `- Por scope solicitado: ${JSON.stringify(report.scopeExpansionByRequestedScope ?? {})}`,
+    `- ${t("cli.trace.trace_active")}: ${report.enabled ? t("cli.trace.yes") : t("cli.trace.no")}`,
+    `- ${t("cli.trace.trace_file")}: ${report.traceFile}`,
+    `- ${t("cli.trace.events_analyzed")}: ${report.events}`,
+    `- ${t("cli.trace.scope_expansions")}: ${report.scopeExpansionCount ?? 0}`,
+    `- ${t("cli.trace.by_kind")}: ${JSON.stringify(report.scopeExpansionByKind ?? {})}`,
+    `- ${t("cli.trace.by_requested_scope")}: ${JSON.stringify(report.scopeExpansionByRequestedScope ?? {})}`,
     "",
-    "## Feedback accionable",
+    t("cli.trace.actionable_feedback"),
     "",
     ...(feedback.length
       ? feedback.map((item: any, index: number) => [
         `### ${index + 1}. ${item.kind}: ${item.requestedScope} -> ${item.usedScope}`,
         "",
-        `- Consulta: \`${item.queryPreview ?? item.queryFingerprint ?? "no almacenada"}\``,
-        `- Top result: ${item.topResultTitle ?? "n/a"} (${item.topResultId ?? "sin-id"})`,
-        `- Motivo: ${item.reason}`,
-        `- Pista de mejora: ${item.improvementHint}`,
-        `- Timestamp: ${item.timestamp}`,
+        `- ${t("cli.trace.query")}: \`${item.queryPreview ?? item.queryFingerprint ?? t("cli.trace.not_stored")}\``,
+        `- ${t("cli.trace.top_result")}: ${item.topResultTitle ?? "n/a"} (${item.topResultId ?? t("cli.trace.no_id")})`,
+        `- ${t("cli.trace.reason")}: ${item.reason}`,
+        `- ${t("cli.trace.improvement_hint")}: ${item.improvementHint}`,
+        `- ${t("cli.trace.timestamp")}: ${item.timestamp}`,
         ""
       ].join("\n"))
-      : ["Sin ampliaciones de alcance registradas en el rango solicitado.", ""]),
-    "## Eventos recientes",
+      : [t("cli.trace.no_scope_expansions"), ""]),
+    t("cli.trace.recent_events"),
     "",
     "```json",
     JSON.stringify(recent.slice(-10), null, 2),

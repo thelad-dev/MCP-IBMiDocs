@@ -120,13 +120,12 @@ const ANSWER_TITLE_RERANK_LIMIT = 96;
 const ANSWER_TITLE_COVERAGE_LIMIT = 512;
 const ANSWER_BODY_TITLE_COVERAGE_LIMIT = 96;
 const ANSWER_PERSPECTIVE_RERANK_LIMIT = 48;
-// El umbral de soporte calibra exclusivamente la decisión dentro/fuera del
-// corpus. La selección de evidencias usa un piso distinto para no descartar
-// pasajes complementarios que el cross-encoder considera útiles, aunque no
-// sean suficientes por sí solos para afirmar que toda la consulta está cubierta.
+// Support threshold calibrates in/out-of-corpus decision only. Evidence selection
+// uses a separate floor so complementary passages the cross-encoder finds useful
+// are not discarded even when insufficient alone to claim full query coverage.
 const MIN_NEURAL_SUPPORT_LOGIT = 0.5;
-// Deja un margen estable frente a las pequeñas variaciones numéricas de ONNX
-// cuantizado entre sistemas operativos, sin incorporar reglas léxicas.
+// Leaves stable margin against small quantized ONNX numeric variation across
+// operating systems, without lexical rules.
 const MIN_NEURAL_CORROBORATION_LOGIT = -0.9;
 const MIN_NEURAL_PASSAGE_LOGIT = 0;
 const QUALITY_MIN_DOCUMENTS = 5_000;
@@ -140,25 +139,25 @@ const QUALITY_REQUIRED_RELEASES = ["7.3", "7.4", "7.5", "7.6"] as const;
 const NEURAL_POLICY: WorkflowPolicy = {
   intent: "neural_retrieval",
   preferredTools: ["ibmi_docs_assist"],
-  requiredEvidence: ["chunks vectoriales", "lecturas materializadas", "secciones precomputadas", "citas trazables"],
+  requiredEvidence: ["vector chunks", "materialized reads", "precomputed sections", "traceable citations"],
   defaultLimit: 6,
-  description: "Recuperación neuronal local con Transformers.js sobre embeddings del corpus."
+  description: "Local neural retrieval with Transformers.js over corpus embeddings."
 };
 
 const RECIPES: DocsRecipe[] = [
   {
-    id: "consulta-agentica",
-    title: "Consulta IBM i one-shot",
-    prompt: "Pasa la tarea completa a ibmi_docs_assist con lenguaje, versión y código si existen.",
+    id: "agentic-query",
+    title: "IBM i one-shot query",
+    prompt: "Pass the full task to ibmi_docs_assist with language, version, and code when available.",
     tools: ["ibmi_docs_assist"],
-    expectedOutcome: "Respuesta autocontenida con evidencia, lecturas, secciones, pasos y validación."
+    expectedOutcome: "Self-contained answer with evidence, reads, sections, steps, and validation."
   },
   {
-    id: "auditoria-ranking",
-    title: "Auditar una recuperación documental",
-    prompt: "Usa ibmi_docs_assist primero; si el resultado no convence, reporta la consulta con evidencia reproducible.",
+    id: "ranking-audit",
+    title: "Audit a documentary retrieval",
+    prompt: "Use ibmi_docs_assist first; if the result is unsatisfactory, report the query with reproducible evidence.",
     tools: ["ibmi_docs_assist", "ibmi_docs_report_query"],
-    expectedOutcome: "Caso reproducible para mejorar corpus, embeddings o evaluación."
+    expectedOutcome: "Reproducible case to improve corpus, embeddings, or evaluation."
   }
 ];
 
@@ -171,7 +170,7 @@ export class CorpusRepository {
   constructor(packDir = path.resolve("data", "pack")) {
     this.packDir = packDir;
     const dbPath = path.join(packDir, "ibmi-docs.sqlite");
-    if (!fs.existsSync(dbPath)) throw new Error(`No existe el índice local ${dbPath}. Ejecuta build-pack o instala un data pack.`);
+    if (!fs.existsSync(dbPath)) throw new Error(`Local index does not exist: ${dbPath}. Run build-pack or install a data pack.`);
     this.db = new Database(dbPath, { readonly: true, fileMustExist: true });
   }
 
@@ -181,7 +180,7 @@ export class CorpusRepository {
 
   manifest(): CorpusManifest {
     const row = this.db.prepare("SELECT value FROM meta WHERE key = ?").get("manifest") as { value: string } | undefined;
-    if (!row) throw new Error("Manifest no encontrado dentro del SQLite.");
+    if (!row) throw new Error("Manifest not found inside SQLite.");
     return JSON.parse(row.value) as CorpusManifest;
   }
 
@@ -205,7 +204,7 @@ export class CorpusRepository {
       queryToCorpusHead: queryHeadDiagnostics(),
       vectorCoverage: this.vectorCoverageDiagnostics(),
       retrievalPolicy: "neural-only-transformers",
-      runtimeDependency: "Sin RDi, sin Eclipse Help, sin endpoint local de RDi"
+      runtimeDependency: "No RDi, no Eclipse Help, no local RDi endpoint"
     };
   }
 
@@ -215,9 +214,9 @@ export class CorpusRepository {
     const query = String(options.query ?? "").trim();
     const version = normalizeVersionOption(options.version ?? options.ibmiVersion);
     const category = options.category ? String(options.category).trim() : undefined;
-    assertInputLength(query, "La consulta", MAX_QUESTION_CHARS);
-    assertInputLength(version, "La versión", MAX_LABEL_CHARS);
-    assertInputLength(category, "La categoría", MAX_LABEL_CHARS);
+    assertInputLength(query, "Query", MAX_QUESTION_CHARS);
+    assertInputLength(version, "Version", MAX_LABEL_CHARS);
+    assertInputLength(category, "Category", MAX_LABEL_CHARS);
     const scopeExpansions: TraceScopeExpansion[] = [];
     if (!query) {
       this.recordTrace("ibmi_docs_search", started, { query: "", resultCount: 0 });
@@ -281,34 +280,34 @@ export class CorpusRepository {
       .slice(0, limit)
       .map((hit) => this.materializeHit(hit, options));
 
-    // Si el usuario fijó versión y no hay evidencia, se permite ampliar release
-    // sin inventar equivalencias: se marca explícitamente la versión usada.
+    // If the user pinned a version and there is no evidence, allow release expansion
+    // without inventing equivalences: mark the version actually used explicitly.
     if (version && allowVersionExpansion) {
       const broaderResults = await this.search({ ...options, version: undefined, ibmiVersion: undefined, limit, skipVersionExpansion: true } as SearchOptions);
       const scopedTop = results[0];
       const broaderTop = broaderResults[0];
       const sameCanonicalTopic = Boolean(scopedTop?.canonicalTopicKey)
         && scopedTop?.canonicalTopicKey === broaderTop?.canonicalTopicKey;
-      // Si otra versión contiene el mismo tópico canónico, se respeta el
-      // release pedido aunque su coseno fluctúe. Solo se amplía cuando el mejor
-      // tópico global es distinto y neuronalmente supera al scope solicitado.
+      // If another version contains the same canonical topic, respect the requested
+      // release even if cosine fluctuates. Expand only when the best global topic
+      // differs and neurally beats the requested scope.
       if (broaderTop && (!scopedTop || (!sameCanonicalTopic && broaderTop.score > scopedTop.score))) results = broaderResults.map((hit) => ({
         ...hit,
         requestedVersionScopeExpansion: true,
         relevanceWarnings: [
           ...(hit.relevanceWarnings ?? []),
-          `No se encontró evidencia en IBM i ${version}; se muestra evidencia disponible en ${hit.version}.`
+          `No evidence found in IBM i ${version}; showing available evidence from ${hit.version}.`
         ]
       }));
       if (results.some((hit) => hit.requestedVersionScopeExpansion)) {
         scopeExpansions.push({
           kind: "version",
           requestedScope: version,
-          usedScope: results[0]?.version ?? "sin evidencia",
+          usedScope: results[0]?.version ?? "no evidence",
           topResultId: results[0]?.id,
           topResultTitle: results[0]?.title,
-          reason: "La recuperación neuronal encontró evidencia más pertinente fuera del release solicitado.",
-          improvementHint: "Revisar cobertura documental y ejemplos de entrenamiento del release solicitado."
+          reason: "Neural retrieval found more relevant evidence outside the requested release.",
+          improvementHint: "Review documentary coverage and training examples for the requested release."
         });
       }
     }
@@ -327,9 +326,9 @@ export class CorpusRepository {
   }
 
   /**
-   * Construye el conjunto de pasajes que alimenta la respuesta final. Primero
-   * recupera con el bi-encoder E5 desde varias perspectivas y despues deja que
-   * el cross-encoder multilingue lea pregunta y pasaje conjuntamente.
+   * Builds the passage set that feeds the final answer. First retrieves with the
+   * E5 bi-encoder from several perspectives, then lets the multilingual cross-encoder
+   * read question and passage jointly.
    */
   private async selectNeuralAnswer(options: AssistOptions, question: string): Promise<NeuralAnswerSelection> {
     const requestedVersion = normalizeVersionOption(options.version ?? options.ibmiVersion);
@@ -339,9 +338,9 @@ export class CorpusRepository {
       perspectives.map((perspective) => semanticQueryText(perspective)),
       { localOnly: true, kind: "query" }
     );
-    // El ensamble conserva dos salidas del mismo Transformer: la geometría E5
-    // general y su proyección IBM i query->corpus. Ambas
-    // vistas participan siempre y la cabeza afinada gobierna el score directo.
+    // Ensemble keeps two outputs from the same Transformer: general E5 geometry
+    // and its IBM i query->corpus projection. Both views always participate and
+    // the fine-tuned head governs the direct score.
     const foundationQueryVectors = await embedTexts(
       [semanticQueryText(composeNeuralQuestion(question, undefined, options.code))],
       { localOnly: true, kind: "query-foundation" }
@@ -360,9 +359,8 @@ export class CorpusRepository {
 
     const requestedCategory = options.category?.trim();
     const corpusCandidates = this.getNeuralCandidates().filter((candidate) => {
-      // Todas las versiones permanecen candidatas. El cross-encoder recibe la
-      // preferencia de release y puede recuperar otra cuando el release pedido
-      // no contiene evidencia suficientemente útil.
+      // All versions remain candidates. The cross-encoder receives release preference
+      // and may retrieve another when the requested release lacks sufficiently useful evidence.
       if (requestedCategory && candidate.category !== requestedCategory) return false;
       return true;
     });
@@ -380,8 +378,8 @@ export class CorpusRepository {
       const titleRepresentatives = scope.filter((candidate) => candidate.chunkIndex === 0);
       for (let perspectiveIndex = 0; perspectiveIndex < queryVectors.length; perspectiveIndex += 1) {
         const vector = queryVectors[perspectiveIndex];
-        // La proyección query->corpus gobierna; la geometría fundacional E5
-        // preserva consultas generales y aporta cobertura con menor peso.
+        // query->corpus projection governs; foundational E5 geometry
+        // preserves general queries and adds coverage with lower weight.
         const perspectiveWeight = perspectiveIndex < baseQueryVectors.length ? 1 : 0.35;
         const rankings = [
           scope
@@ -414,9 +412,9 @@ export class CorpusRepository {
             perspectiveSimilarities[perspectiveIndex] = item.similarity;
             candidatePool.set(item.candidate.chunkId, {
               candidate: item.candidate,
-              // La cabeza fue entrenada específicamente query->documento. Su
-              // score canónico compara la consulta con el vector documental;
-              // un chunk corto no puede suplantarlo por una similitud accidental.
+              // Head was trained specifically query->document. Its canonical score
+              // compares the query with the document vector; a short chunk cannot
+              // replace it via accidental similarity.
               directSimilarity: neuralCosineSimilarity(
                 queryVectors[0], item.candidate.titleVector
               ),
@@ -432,11 +430,10 @@ export class CorpusRepository {
       return candidatePool;
     };
 
-    // La cabeza query->corpus ya ejecuta el salto neuronal aprendido desde la
-    // intención hacia documentos reales. Reinyectar textos de candidatos como
-    // nuevas consultas añadía deriva temática, multiplicaba el coste y podía
-    // desplazar la pregunta original; por eso la ruta canónica usa únicamente
-    // vistas completas proporcionadas por el usuario.
+    // query->corpus head already performs the learned neural jump from intent to
+    // real documents. Re-injecting candidate texts as new queries added thematic
+    // drift, multiplied cost, and could displace the original question; canonical
+    // path uses only complete views provided by the user.
     const globalCandidatePool = buildCandidatePool(corpusCandidates);
     const preferredCandidatePool = requestedVersion
       ? buildCandidatePool(corpusCandidates.filter((candidate) => candidate.version === requestedVersion))
@@ -449,17 +446,15 @@ export class CorpusRepository {
         || right.embeddingSimilarity - left.embeddingSimilarity)
       : [];
 
-    // La cabeza query->corpus ya fue entrenada contra los vectores documentales
-    // completos. Su ranking de títulos es el índice neuronal canónico; aplicar
-    // otro cross-encoder solo al título reintroducía sesgo hacia palabras
-    // visibles y duplicaba inferencias sin leer todavía el contenido.
+    // query->corpus head was already trained against full document vectors. Its title
+    // ranking is the canonical neural index; applying another cross-encoder to title
+    // alone reintroduced bias toward visible words and duplicated inference before reading content.
     const titleFocusedRepresentatives = [...globalCandidatePool.values()]
       .filter((item) => item.candidate.chunkIndex === 0)
       .sort((left, right) => {
-        // La consulta completa gobierna cobertura de títulos. Las facetas se
-        // recuperan por separado en RRF, pero usar aquí su máximo podía llenar
-        // los 512 puestos con coincidencias de media frase y expulsar la
-        // respuesta global que sí estaba bien posicionada para la petición.
+        // Full query governs title coverage. Facets are retrieved separately in RRF,
+        // but using their max here could fill 512 slots with half-sentence matches
+        // and push out the globally well-positioned answer for the request.
         const leftScore = neuralCosineSimilarity(baseQueryVectors[0], left.candidate.titleVector);
         const rightScore = neuralCosineSimilarity(baseQueryVectors[0], right.candidate.titleVector);
         return rightScore - leftScore;
@@ -468,11 +463,10 @@ export class CorpusRepository {
     const titleRepresentatives = uniqueCandidatesByCanonicalTopic(
       titleFocusedRepresentatives
     ).slice(0, ANSWER_TITLE_RERANK_LIMIT);
-    // El bi-encoder descubre una vecindad amplia, pero no debe fingir que su
-    // similitud es una segunda opinión. El cross-encoder lee conjuntamente la
-    // petición y la identidad documental de cada candidato. Esta señal neural
-    // independiente estabiliza consultas compuestas entre backends ONNX sin
-    // extraer keywords, comandos, aliases ni categorías manuales.
+    // Bi-encoder discovers a broad neighborhood but must not pretend its similarity
+    // is a second opinion. Cross-encoder reads the request and each candidate's
+    // document identity jointly. This independent neural signal stabilizes compound
+    // queries across ONNX backends without extracting keywords, commands, aliases, or manual categories.
     const titleRanking = await rerankPassages(
       composeNeuralRerankerQuestion(question, options.code),
       titleRepresentatives.map((item) => ({
@@ -500,10 +494,9 @@ export class CorpusRepository {
         .filter((item) => item.candidate.chunkIndex === 0)
         .map((item) => [item.candidate.documentId, item] as const)
     );
-    // Conserva el orden decidido por el cross-encoder de títulos. Filtrar el
-    // pool RRF anterior mantenía accidentalmente su orden original y podía
-    // expulsar de los primeros N precisamente al documento que el reranker
-    // acababa de promover.
+    // Keep order decided by title cross-encoder. Filtering the prior RRF pool
+    // accidentally kept its original order and could evict from top N the document
+    // the reranker had just promoted.
     const titleCoveragePool = titleRanking
       .slice(0, ANSWER_TITLE_COVERAGE_LIMIT)
       .map((item) => titleMetadataByDocument.get(item.id))
@@ -516,9 +509,8 @@ export class CorpusRepository {
         const length = normalizeCorpusPassage(item.candidate.body).length;
         return length >= 8 && length <= 280;
       });
-    // Se conservan varias vistas neuronales del mismo pool para que un pasaje
-    // breve y directo no quede fuera solo porque otra perspectiva produjo un
-    // documento largo con un score marginalmente mayor.
+    // Keep several neural views from the same pool so a brief direct passage is not
+    // excluded just because another perspective produced a longer document with a marginally higher score.
     const concise = uniqueCandidatesByChunk([
       ...concisePool.slice(0, 6),
       ...[...concisePool].sort((left, right) => right.embeddingSimilarity - left.embeddingSimilarity).slice(0, 6),
@@ -547,11 +539,10 @@ export class CorpusRepository {
     const rerankCandidatePool = async (
       pool: typeof globalRerankPool
     ): Promise<NeuralAnswerCandidate[]> => {
-      // El cross-encoder debe decidir a partir de la petición real. Un hint
-      // corto como "CLLE" sirve para ampliar la recuperación, pero concatenarlo
-      // como si fuese parte de la pregunta puede dominar los logits y favorecer
-      // cualquier página que mencione ese entorno. El código sí conserva valor
-      // semántico porque forma parte del problema que el usuario quiere resolver.
+      // Cross-encoder must decide from the real request. A short hint like "CLLE" helps
+      // broaden retrieval, but concatenating it as part of the question can dominate
+      // logits and favor any page mentioning that environment. Code keeps semantic value
+      // because it is part of the problem the user wants to solve.
       const rerankerQuestion = requestedVersion
         ? `${composeNeuralRerankerQuestion(question, options.code)}\n\nPreferred IBM i version: ${requestedVersion}`
         : composeNeuralRerankerQuestion(question, options.code);
@@ -580,12 +571,11 @@ export class CorpusRepository {
         ])
       );
 
-      // Cada perspectiva semántica vuelve a leer sus candidatos más fuertes
-      // con el cross-encoder. Esto permite cubrir peticiones compuestas sin
-      // delegar subconsultas al agente y sin inferir componentes mediante
-      // palabras, regex o categorías predefinidas.
-      // La primera perspectiva coincide con la lectura global ya calculada.
-      // Solo el contexto de código adicional necesita una segunda inferencia.
+      // Each semantic perspective re-reads its strongest candidates with the cross-encoder.
+      // This covers compound requests without delegating sub-queries to the agent and
+      // without inferring components via words, regex, or predefined categories.
+      // First perspective matches the global read already computed.
+      // Only additional code context needs a second inference.
       for (let perspectiveIndex = 1; perspectiveIndex < baseQueryVectors.length; perspectiveIndex += 1) {
         const perspectivePool = [...pool]
           .sort((left, right) =>
@@ -612,12 +602,11 @@ export class CorpusRepository {
       }
       const materialized = reranked.map((item): NeuralAnswerCandidate => {
         const metadata = metadataByChunk.get(item.id);
-        if (!metadata) throw new Error(`No se encontro metadata neuronal para el pasaje ${item.id}.`);
+        if (!metadata) throw new Error(`Neural metadata not found for passage ${item.id}.`);
         return {
           ...item,
-          // El modelo recibe una versión normalizada con metadatos de ruta,
-          // pero la respuesta pública se compone desde el cuerpo documental
-          // original para poder limpiar encabezados sin perder estructura.
+          // Model receives a normalized version with path metadata, but the public
+          // answer is composed from the original document body to clean headers without losing structure.
           body: metadata.candidate.body,
           candidate: metadata.candidate,
           directSimilarity: metadata.directSimilarity,
@@ -633,11 +622,10 @@ export class CorpusRepository {
         };
       });
 
-      // Una página relevante puede contener la condición decisiva al final del
-      // primer bloque. Se crean ventanas de oraciones solo para los documentos
-      // que ya superaron dos recuperadores neuronales (vector + título) y se
-      // rerankean con el mismo cross-encoder. Esta expansión no usa palabras,
-      // regex, categorías ni respuestas codificadas manualmente.
+      // A relevant page may contain the decisive condition at the end of the first block.
+      // Sentence windows are created only for documents that already passed two neural
+      // retrievers (vector + title) and reranked with the same cross-encoder. This expansion
+      // uses no words, regex, categories, or hand-coded answers.
       const spanMetadata = new Map<string, { metadata: CandidatePoolEntry; body: string }>();
       for (const metadata of pool) {
         if (metadata.candidate.chunkIndex !== 0
@@ -663,7 +651,7 @@ export class CorpusRepository {
         );
         materialized.push(...spanRanking.map((item): NeuralAnswerCandidate => {
           const span = spanMetadata.get(item.id);
-          if (!span) throw new Error(`No se encontro metadata neuronal para el span ${item.id}.`);
+          if (!span) throw new Error(`Neural metadata not found for span ${item.id}.`);
           return {
             ...item,
             body: span.body,
@@ -681,10 +669,9 @@ export class CorpusRepository {
           };
         }));
       }
-      // El título sirve exclusivamente para descubrir documentos candidatos.
-      // La evidencia y la decisión dentro/fuera del dominio siempre vuelven a
-      // pasar por el cross-encoder pregunta-pasaje; un título temáticamente
-      // parecido no puede convertirse por sí solo en una respuesta soportada.
+      // Title is only for discovering candidate documents. Evidence and in/out-of-domain
+      // decision always go through question-passage cross-encoder; a thematically similar
+      // title cannot alone become a supported answer.
       const rerankerStats = numericDistribution(materialized.map((item) => item.relevanceLogit));
       const retrievalStats = numericDistribution(materialized.map((item) => item.reciprocalRankScore));
       const directStats = numericDistribution(materialized.map((item) => item.directSimilarity));
@@ -692,13 +679,11 @@ export class CorpusRepository {
         .map((item) => item.titleRelevanceLogit)
         .filter(Number.isFinite));
       for (const item of materialized) {
-        // Ambos componentes son salidas neuronales. Estandarizarlos evita que
-        // la escala arbitraria de logits anule el consenso de las perspectivas
-        // producidas por el Transformer afinado, o viceversa.
-        // La cabeza query->corpus aporta la vecindad global aprendida contra los
-        // 7.027 documentos. Los dos cross-encoders corroboran por separado la
-        // identidad documental y el contenido, evitando que una sola escala o
-        // una diferencia numérica del backend gobierne toda la selección.
+        // Both components are neural outputs. Standardizing them prevents arbitrary logit
+        // scale from canceling consensus from fine-tuned Transformer perspectives, or vice versa.
+        // query->corpus head provides global neighborhood learned against 7,027 documents.
+        // Two cross-encoders corroborate document identity and content separately, avoiding one
+        // scale or backend numeric difference from governing the whole selection.
         item.neuralConsensusScore = (zScore(item.directSimilarity, directStats) * 1.5)
           + zScore(item.reciprocalRankScore, retrievalStats)
           + zScore(item.relevanceLogit, rerankerStats)
@@ -710,9 +695,9 @@ export class CorpusRepository {
       materialized.sort((left, right) => right.neuralConsensusScore - left.neuralConsensusScore
         || right.relevanceLogit - left.relevanceLogit);
       const consensusTop = materialized[0];
-      // El ensamble no puede sustituir una evidencia que el cross-encoder
-      // considera muy superior por otra varios logits peor. Este guardrail es
-      // estadístico y transversal; no depende de términos ni clases IBM i.
+      // Ensemble cannot replace evidence the cross-encoder considers much stronger with
+      // another several logits worse. This guardrail is statistical and cross-cutting;
+      // it does not depend on IBM i terms or classes.
       if (pureRerankerTop && consensusTop
         && pureRerankerTop.relevanceLogit - consensusTop.relevanceLogit > 2) {
         return [pureRerankerTop, ...materialized.filter((item) => item.id !== pureRerankerTop.id)];
@@ -732,9 +717,9 @@ export class CorpusRepository {
         ...candidates.filter((candidate) => candidate.id !== preferredCandidate.id)
       ];
     }
-    // Una coincidencia temática débil en el release pedido no debe bloquear
-    // una definición mucho más precisa disponible en otro release. La decisión
-    // compara logits del mismo cross-encoder; no usa términos ni categorías.
+    // Weak thematic match in requested release must not block a much more precise
+    // definition available in another release. Decision compares logits from the same
+    // cross-encoder; no terms or categories.
     if (requestedVersion && preferredVersionPool.length
       && (!preferredCandidate || candidates[0].relevanceLogit < MIN_NEURAL_SUPPORT_LOGIT)) {
       const globalCandidates = await rerankCandidatePool(globalRerankPool);
@@ -746,18 +731,16 @@ export class CorpusRepository {
     }
 
     candidates = candidates.filter((candidate) => compactAnswerPassage(candidate.body, 900).length >= 3);
-    // Una versión solicitada explícitamente gobierna la selección cuando su
-    // mejor pasaje supera el mismo gate neuronal. Solo entonces se reordena;
-    // si no hay soporte suficiente, se conserva la recuperación global y la
-    // respuesta identifica el release realmente usado.
+    // Explicitly requested version governs selection when its best passage passes the
+    // same neural gate. Only then reorder; if support is insufficient, keep global
+    // retrieval and the answer identifies the release actually used.
     const selectedDirectEmbeddingScore = candidates[0]?.directSimilarity ?? directEmbeddingScore;
     const topRerankerLogit = candidates[0]?.relevanceLogit ?? Number.NEGATIVE_INFINITY;
     const topRerankerProbability = candidates[0]?.relevanceProbability ?? 0;
-    // El soporte exige consenso entre dos redes entrenadas con objetivos
-    // distintos: el cross-encoder debe validar el pasaje y el documento elegido
-    // debe permanecer dentro del vecindario principal de la cabeza query->corpus.
-    // Esta calibración numérica evita que una asociación accidental del
-    // cross-encoder convierta una petición ajena al corpus en respuesta IBM i.
+    // Support requires consensus between two networks trained with different objectives:
+    // cross-encoder must validate the passage and chosen document must stay within the
+    // query->corpus head's main neighborhood. This numeric calibration prevents accidental
+    // cross-encoder association from turning an off-corpus request into an IBM i answer.
     const maximumCandidateDirectScore = candidates.reduce(
       (maximum, candidate) => Math.max(maximum, candidate.directSimilarity),
       0
@@ -780,11 +763,10 @@ export class CorpusRepository {
     const strongestCanonicalTopic = String(strongestRerankerCandidate?.candidate.row.canonical_topic_key
       || strongestRerankerCandidate?.candidate.documentId
       || "");
-    // Una evidencia débil solo se acepta cuando el ensamble neuronal encuentra
-    // corroboración en más de un tópico documental. Se deduplican versiones y
-    // spans mediante la clave canónica; no se inspeccionan palabras, aliases,
-    // categorías ni comandos. Esto evita que muchos recortes del mismo falso
-    // positivo aparenten ser consenso independiente.
+    // Weak evidence is accepted only when the neural ensemble finds corroboration across
+    // more than one documentary topic. Versions and spans are deduplicated by canonical key;
+    // no words, aliases, categories, or commands are inspected. This prevents many clips of the
+    // same false positive from appearing as independent consensus.
     const corroborationLogitFloor = Math.max(topRerankerLogit - 0.75, -1.5);
     const corroborationDirectFloor = selectedDirectEmbeddingScore * 0.75;
     const corroboratingTopics = new Set(candidates
@@ -820,11 +802,11 @@ export class CorpusRepository {
       semanticScore: roundScore(item.directSimilarity),
       matchReasons: [
         `cross-encoder=${roundScore(item.relevanceLogit)}`,
-        `embedding directo=${roundScore(item.directSimilarity)}`,
-        `embedding multi-perspectiva=${roundScore(item.embeddingSimilarity)}`,
-        `consenso RRF=${roundScore(item.reciprocalRankScore)}`,
-        `reranker de título=${roundScore(item.titleRelevanceLogit)}`,
-        `ensamble neuronal=${roundScore(item.neuralConsensusScore)}`
+        `direct embedding=${roundScore(item.directSimilarity)}`,
+        `multi-perspective embedding=${roundScore(item.embeddingSimilarity)}`,
+        `RRF consensus=${roundScore(item.reciprocalRankScore)}`,
+        `title reranker=${roundScore(item.titleRelevanceLogit)}`,
+        `neural ensemble=${roundScore(item.neuralConsensusScore)}`
       ]
     };
   }
@@ -871,19 +853,20 @@ export class CorpusRepository {
   async assist(options: AssistOptions): Promise<AssistResult> {
     const started = Date.now();
     const question = String(options.question ?? options.query ?? "").trim();
-    if (!question) throw new Error("La pregunta no puede estar vacía.");
-    assertInputLength(question, "La pregunta", MAX_QUESTION_CHARS);
-    assertInputLength(options.code, "El código", MAX_CODE_CHARS);
-    assertInputLength(options.language, "El lenguaje", MAX_LABEL_CHARS);
-    assertInputLength(options.version, "La versión", MAX_LABEL_CHARS);
-    assertInputLength(options.category, "La categoría", MAX_LABEL_CHARS);
+    if (!question) throw new Error("Question cannot be empty.");
+    assertInputLength(question, "Question", MAX_QUESTION_CHARS);
+    assertInputLength(options.code, "Code", MAX_CODE_CHARS);
+    assertInputLength(options.language, "Language", MAX_LABEL_CHARS);
+    assertInputLength(options.version, "Version", MAX_LABEL_CHARS);
+    assertInputLength(options.category, "Category", MAX_LABEL_CHARS);
     const depth = options.depth ?? "standard";
     const defaultLimit = depth === "deep" ? 8 : depth === "concise" ? 4 : 6;
     const limit = clamp(options.limit, defaultLimit, 1, 12);
     const sectionLimit = depth === "deep" ? 8 : depth === "concise" ? 3 : 5;
-    const contextualQuestion = composeNeuralQuestion(question, options.language, options.code);
-    const queryPerspectives = buildAssistQueryPerspectives(question, options.language, options.code);
-    const answerSelection = await this.selectNeuralAnswer(options, question);
+    const retrievalQuestion = augmentQuestionForResponseLocale(question, options.responseLocale);
+    const contextualQuestion = composeNeuralQuestion(retrievalQuestion, options.language, options.code);
+    const queryPerspectives = buildAssistQueryPerspectives(retrievalQuestion, options.language, options.code);
+    const answerSelection = await this.selectNeuralAnswer(options, retrievalQuestion);
     const answerHits = answerSelection.candidates
       .slice(0, Math.max(limit * 2, 8))
       .map((candidate) => this.hitFromAnswerCandidate(candidate, question));
@@ -912,7 +895,7 @@ export class CorpusRepository {
     const citations = selectedPairs.map((pair) => readToCitation(pair.read, pair.read.sections?.[0]?.title));
     const warnings = answerSelection.supported
       ? []
-      : ["La evidencia neuronal recuperada no supera el umbral conjunto de pertinencia."];
+      : ["Recovered neural evidence does not exceed the combined relevance threshold."];
     const coverage = buildNeuralCoverage({
       evidence,
       reads,
@@ -930,7 +913,7 @@ export class CorpusRepository {
     const retrievalHop: AssistRetrievalHop = {
       axis: "primary",
       query: contextualQuestion,
-      reason: "Recuperación neuronal multi-vista y reranking sobre todo el índice vectorial.",
+      reason: "Multi-view neural retrieval and reranking over the full vector index.",
       status: "executed",
       resultCount: answerSelection.candidates.length,
       readCount: reads.length,
@@ -948,11 +931,11 @@ export class CorpusRepository {
     };
     const taskPlan: AssistTaskPlan = {
       family: "neural_retrieval",
-      summary: "Recuperación neuronal local sobre el corpus IBM i sin clases, anclas ni reglas de decisión manual.",
+      summary: "Local neural retrieval over the IBM i corpus without manual decision classes, anchors, or rules.",
       primaryLanguage: options.language,
       requiredEvidence: NEURAL_POLICY.requiredEvidence,
       retrievalAxes: retrievalPlan.axes,
-      responseTemplate: "Respuesta final compacta respaldada por recuperación y reranking neuronales.",
+      responseTemplate: "Compact final answer backed by neural retrieval and reranking.",
       minimumCoverage: "exploratory"
     };
     const requestedVersion = normalizeVersionOption(options.version ?? options.ibmiVersion);
@@ -968,31 +951,31 @@ export class CorpusRepository {
     const workflow: WorkflowStage[] = [
       {
         tool: "ibmi_docs_neural_retrieval",
-        reason: "Codificar varias vistas contextuales y recuperar candidatos sobre todos los vectores del corpus.",
+        reason: "Encode several contextual views and retrieve candidates across all corpus vectors.",
         status: answerSelection.candidates.length ? "executed" : "skipped",
         evidenceIds: evidence.map((hit) => hit.id).slice(0, 12),
-        outputSummary: `${answerSelection.candidates.length} candidato(s) neuronales.`
+        outputSummary: `${answerSelection.candidates.length} neural candidate(s).`
       },
       {
         tool: "ibmi_docs_neural_reranker",
-        reason: "Leer conjuntamente la consulta y los pasajes candidatos con un cross-encoder multilingue.",
+        reason: "Jointly read the query and candidate passages with a multilingual cross-encoder.",
         status: answerSelection.candidates.length ? "executed" : "skipped",
         evidenceIds: answerSelection.candidates.slice(0, 12).map((candidate) => candidate.candidate.documentId),
-        outputSummary: `${answerSelection.candidates.length} pasaje(s) rerankeados; soporte=${answerSelection.supported}.`
+        outputSummary: `${answerSelection.candidates.length} reranked passage(s); supported=${answerSelection.supported}.`
       },
       {
         tool: "ibmi_docs_read",
-        reason: "Materializar documentos completos para que el agente no tenga que llamar otra tool.",
+        reason: "Materialize full documents so the agent does not need another tool call.",
         status: reads.length ? "executed" : "skipped",
         evidenceIds: reads.map((read) => read.id).slice(0, 12),
-        outputSummary: `${reads.length} lectura(s).`
+        outputSummary: `${reads.length} read(s).`
       },
       {
         tool: "ibmi_docs_sections",
-        reason: "Adjuntar secciones precomputadas desde el data pack.",
+        reason: "Attach precomputed sections from the data pack.",
         status: sections.some((topic) => topic.sections.length) ? "executed" : "skipped",
         evidenceIds: sections.map((topic) => topic.id).slice(0, 12),
-        outputSummary: `${sections.reduce((total, topic) => total + topic.sections.length, 0)} sección(es).`
+        outputSummary: `${sections.reduce((total, topic) => total + topic.sections.length, 0)} section(s).`
       }
     ];
 
@@ -1030,8 +1013,8 @@ export class CorpusRepository {
           usedScope: primaryVersion,
           topResultId: responseCandidates[0]?.candidate.documentId,
           topResultTitle: responseCandidates[0]?.candidate.title,
-          reason: "La respuesta neuronal necesitó evidencia de otro release para mantener pertinencia.",
-          improvementHint: "Ampliar cobertura y ejemplos de entrenamiento del release solicitado."
+          reason: "The neural answer needed evidence from another release to stay relevant.",
+          improvementHint: "Expand coverage and training examples for the requested release."
         }]
       : [];
     this.recordTrace("ibmi_docs_assist", started, {
@@ -1063,7 +1046,7 @@ export class CorpusRepository {
       results: results.map((hit) => ({
         hit,
         reasons: hit.matchReasons ?? [],
-        taxonomy: hit.taxonomy ?? { kind: "general", label: "Recuperación neuronal", confidence: hit.semanticScore ?? 0, signals: [] },
+        taxonomy: hit.taxonomy ?? { kind: "general", label: "Neural retrieval", confidence: hit.semanticScore ?? 0, signals: [] },
         semanticScore: hit.semanticScore ?? 0,
         documentKind: hit.documentKind,
         canonicalTopicKey: hit.canonicalTopicKey,
@@ -1093,11 +1076,11 @@ export class CorpusRepository {
       results,
       ranking,
       issueMarkdown: [
-        "# Reporte de búsqueda IBM i Docs",
+        "# IBM i Docs search report",
         "",
-        `Consulta: ${options.query}`,
-        `Resultado principal: ${top ? `${top.title} (${top.id})` : "sin resultado"}`,
-        `Cumple expectativa: ${pass}`,
+        `Query: ${options.query}`,
+        `Top result: ${top ? `${top.title} (${top.id})` : "no result"}`,
+        `Meets expectation: ${pass}`,
         "",
         ...results.map((hit, index) => `${index + 1}. ${hit.title} [${hit.version}/${hit.category}] score=${hit.score}`)
       ].join("\n")
@@ -1142,7 +1125,7 @@ export class CorpusRepository {
       checkedFiles: rows.length,
       longPaths,
       anomalies,
-      runtimeDependency: "Sin RDi, sin Eclipse Help, sin endpoint local de RDi"
+      runtimeDependency: "No RDi, no Eclipse Help, no local RDi endpoint"
     };
   }
 
@@ -1187,68 +1170,68 @@ export class CorpusRepository {
       .filter((count) => count >= QUALITY_MIN_DOCUMENTS_PER_SUBSTANTIAL_CATEGORY).length;
     const qualityChecks: QualityReport["qualityPolicy"]["checks"] = [
       {
-        name: "integridad-vectorial-y-fisica",
+        name: "vector-and-physical-integrity",
         ok: vectorCoverage.ok && packDiagnostics.ok,
         actual: vectorCoverage.ok && packDiagnostics.ok ? 1 : 0,
         threshold: 1,
         operator: "eq",
-        detail: "SQLite, vectores y archivos normalizados deben estar íntegros."
+        detail: "SQLite, vectors, and normalized files must be intact."
       },
       {
-        name: "volumen-minimo-documental",
+        name: "minimum-document-volume",
         ok: documentCount >= QUALITY_MIN_DOCUMENTS,
         actual: documentCount,
         threshold: QUALITY_MIN_DOCUMENTS,
         operator: "gte",
-        detail: "Evita publicar accidentalmente un corpus parcial."
+        detail: "Avoid accidentally publishing a partial corpus."
       },
       {
-        name: "duplicados-exactos-misma-version",
+        name: "exact-duplicates-same-version",
         ok: duplicateTitlesSameVersion.length === 0,
         actual: duplicateTitlesSameVersion.length,
         threshold: 0,
         operator: "eq",
-        detail: "No se permiten duplicados exactos dentro de la misma versión y categoría."
+        detail: "Exact duplicates within the same version and category are not allowed."
       },
       {
-        name: "categorias-coherentes-con-manifest",
+        name: "categories-consistent-with-manifest",
         ok: declaredCategories.length > 0 && consistentDeclaredCategories === declaredCategories.length,
         actual: consistentDeclaredCategories,
         threshold: declaredCategories.length,
         operator: "eq",
-        detail: "La cobertura por categoría del SQLite debe coincidir con el contrato publicado en manifest.json."
+        detail: "SQLite category coverage must match the contract published in manifest.json."
       },
       {
-        name: "categorias-con-cobertura-sustancial",
+        name: "categories-with-substantial-coverage",
         ok: substantialCategoryCount >= QUALITY_MIN_SUBSTANTIAL_CATEGORIES,
         actual: substantialCategoryCount,
         threshold: QUALITY_MIN_SUBSTANTIAL_CATEGORIES,
         operator: "gte",
-        detail: `Al menos ${QUALITY_MIN_SUBSTANTIAL_CATEGORIES} categorías deben conservar ${QUALITY_MIN_DOCUMENTS_PER_SUBSTANTIAL_CATEGORY} documentos o más.`
+        detail: `At least ${QUALITY_MIN_SUBSTANTIAL_CATEGORIES} categories must keep ${QUALITY_MIN_DOCUMENTS_PER_SUBSTANTIAL_CATEGORY} documents or more.`
       },
       {
-        name: "tasa-maxima-stubs",
+        name: "maximum-stub-rate",
         ok: documentCount > 0 && stubCount / documentCount <= QUALITY_MAX_STUB_RATE,
         actual: documentCount > 0 ? stubCount / documentCount : 1,
         threshold: QUALITY_MAX_STUB_RATE,
         operator: "lte",
-        detail: "Limita páginas sin contenido suficiente para responder."
+        detail: "Limits pages without enough content to answer."
       },
       {
-        name: "tasa-maxima-documentos-cortos",
+        name: "maximum-short-document-rate",
         ok: documentCount > 0 && shortDocumentCount / documentCount <= QUALITY_MAX_SHORT_DOCUMENT_RATE,
         actual: documentCount > 0 ? shortDocumentCount / documentCount : 1,
         threshold: QUALITY_MAX_SHORT_DOCUMENT_RATE,
         operator: "lte",
-        detail: "Controla degradaciones del normalizador o crawls incompletos."
+        detail: "Controls normalizer degradations or incomplete crawls."
       },
       ...QUALITY_REQUIRED_RELEASES.map((release) => ({
-        name: `cobertura-ibm-i-${release}`,
+        name: `ibm-i-${release}-coverage`,
         ok: (diagnostics.byVersion[release] ?? 0) >= QUALITY_MIN_DOCUMENTS_PER_IBM_I_RELEASE,
         actual: diagnostics.byVersion[release] ?? 0,
         threshold: QUALITY_MIN_DOCUMENTS_PER_IBM_I_RELEASE,
         operator: "gte" as const,
-        detail: `IBM i ${release} debe conservar cobertura documental mínima.`
+        detail: `IBM i ${release} must keep minimum documentary coverage.`
       }))
     ];
     const qualityPolicy = {
@@ -1297,8 +1280,8 @@ export class CorpusRepository {
         .filter(([, count]) => count < sparseThreshold)
         .map(([category, count]) => ({ category, count })),
       qualityPolicy,
-      benchmarkHints: ["Ejecuta eval:question-bank contra ibmi_docs_assist para validar recuperación neural end-to-end."],
-      recommendations: ["Las mejoras deben venir de corpus, embeddings, fine-tuning o evaluación; no de reglas manuales."]
+      benchmarkHints: ["Run eval:question-bank against ibmi_docs_assist to validate end-to-end neural retrieval."],
+      recommendations: ["Improvements should come from corpus, embeddings, fine-tuning, or evaluation; not manual rules."]
     };
   }
 
@@ -1316,9 +1299,8 @@ export class CorpusRepository {
     const stat = fs.statSync(dbPath, { bigint: true });
     const manifestStat = fs.statSync(manifestPath, { bigint: true });
     const databaseGeneration = this.getMetaValue("generated_at") ?? "unknown-generation";
-    // ctime/inode detectan reemplazos atómicos aunque tamaño y mtime hayan sido
-    // preservados. El manifest y la generación SQLite enlazan la caché con la
-    // identidad lógica del pack, no solo con su ruta.
+    // ctime/inode detect atomic replacements even when size and mtime were preserved.
+    // Manifest and SQLite generation tie cache to pack logical identity, not just path.
     const fingerprint = [
       stat.dev,
       stat.ino,
@@ -1356,8 +1338,8 @@ export class CorpusRepository {
       titleVector: bufferToNeuralVector(row.title_vector as Buffer)
     }));
     CorpusRepository.candidateCache.set(dbPath, { fingerprint, candidates, loadedAt: Date.now() });
-    // El proceso MCP normalmente usa un solo pack; el límite evita retener
-    // cientos de MB si un operador inspecciona múltiples packs en una sesión.
+    // MCP process normally uses one pack; limit avoids retaining hundreds of MB if an
+    // operator inspects multiple packs in one session.
     while (CorpusRepository.candidateCache.size > 3) {
       const oldest = [...CorpusRepository.candidateCache.entries()]
         .sort((left, right) => left[1].loadedAt - right[1].loadedAt)[0];
@@ -1377,9 +1359,8 @@ export class CorpusRepository {
     const medianPerspectiveScore = perspectiveScores.length
       ? perspectiveScores[Math.floor(perspectiveScores.length / 2)]
       : primary.similarity;
-    // La consulta original gobierna el ranking. Las reformulaciones neuronales
-    // solo corroboran; nunca pueden convertir por si solas un tema ajeno en un
-    // resultado de confianza alta.
+    // Original query governs ranking. Neural reformulations only corroborate; they
+    // cannot alone turn an unrelated topic into a high-confidence result.
     const score = roundScore(((primary.similarity * 0.72) + (medianPerspectiveScore * 0.18) + (best.similarity * 0.10)) * 100);
     const orderedPassages = [primary, ...aggregate.passages.filter((passage) => passage.candidate.chunkId !== primary.candidate.chunkId)];
     const passageSummary = orderedPassages
@@ -1402,9 +1383,9 @@ export class CorpusRepository {
       documentKind: normalizeDocumentKind(row.document_kind),
       canonicalTopicKey: String(row.canonical_topic_key ?? ""),
       matchReasons: [
-        `consulta original Transformers.js=${roundScore(primary.similarity)}`,
-        `mejor perspectiva neuronal=${roundScore(best.similarity)}`,
-        `perspectivas neuronales corroboradas=${aggregate.perspectiveBest.size}`
+        `original query Transformers.js=${roundScore(primary.similarity)}`,
+        `best neural perspective=${roundScore(best.similarity)}`,
+        `corroborated neural perspectives=${aggregate.perspectiveBest.size}`
       ],
       relevanceWarnings: []
     };
@@ -1464,24 +1445,24 @@ export class CorpusRepository {
       }));
     }
     return content.trim()
-      ? [{ kind: "generic", title: "Contenido", content: content.slice(0, 4000), startLine: 1, endLine: content.split("\n").length }]
+      ? [{ kind: "generic", title: "Content", content: content.slice(0, 4000), startLine: 1, endLine: content.split("\n").length }]
       : [];
   }
 
   private assertNeuralDataPackReady(): void {
     const provider = this.getMetaValue("embedding_provider");
     const model = this.getMetaValue("embedding_model");
-    if (provider !== "transformers-js" || !model) throw new Error("El data pack no contiene embeddings Transformers.js. Reconstruye el corpus con npm run build:pack.");
+    if (provider !== "transformers-js" || !model) throw new Error("The data pack does not contain Transformers.js embeddings. Rebuild the corpus with npm run build:pack.");
     const marker = embeddingModelDiagnostics();
-    if (!marker.markerExists) throw new Error(`El modelo semántico local no está instalado en ${marker.cacheDir}. Ejecuta npm install o node postinstall.cjs.`);
+    if (!marker.markerExists) throw new Error(`The local semantic model is not installed in ${marker.cacheDir}. Run npm install or node postinstall.cjs.`);
     if (marker.marker?.modelId !== model) {
-      throw new Error(`El corpus requiere ${model}, pero la instalación local reporta ${marker.marker?.modelId ?? "un modelo desconocido"}. Ejecuta npm install para sincronizarlos.`);
+      throw new Error(`The corpus requires ${model}, but the local installation reports ${marker.marker?.modelId ?? "an unknown model"}. Run npm install to sync them.`);
     }
     if (!fs.existsSync(path.join(marker.modelPath, "onnx", "model_quantized.onnx"))) {
-      throw new Error(`El modelo semántico local está incompleto en ${marker.modelPath}. Ejecuta npm install para reconstruirlo.`);
+      throw new Error(`The local semantic model is incomplete at ${marker.modelPath}. Run npm install to rebuild it.`);
     }
-    // Verifica la cabeza query->corpus obligatoria. Nunca se degrada de forma
-    // silenciosa a otra estrategia si el artefacto falta o está corrupto.
+    // Verify required query->corpus head. Never silently degrades to another strategy
+    // if the artifact is missing or corrupt.
     queryHeadDiagnostics();
   }
 
@@ -1560,6 +1541,11 @@ export class CorpusRepository {
   }
 }
 
+function augmentQuestionForResponseLocale(question: string, responseLocale?: "en" | "de"): string {
+  if (responseLocale !== "de") return question;
+  return `${question}\n\nRespond in German. Keep IBM i command names, message IDs, and quoted documentation titles in English.`;
+}
+
 function normalizeVersionOption(value?: string): string | undefined {
   const text = String(value ?? "").trim();
   if (!text) return undefined;
@@ -1636,7 +1622,7 @@ function buildNeuralCoverage(input: {
       : "partial";
   return {
     status,
-    summary: `${input.evidence.length} evidencia(s), ${input.reads.length} lectura(s), ${sectionCount} sección(es); embedding=${roundScore(input.directEmbeddingScore)}; reranker=${roundScore(input.rerankerLogit)}.`,
+    summary: `${input.evidence.length} evidence item(s), ${input.reads.length} read(s), ${sectionCount} section(s); embedding=${roundScore(input.directEmbeddingScore)}; reranker=${roundScore(input.rerankerLogit)}.`,
     evidenceCount: input.evidence.length,
     readCount: input.reads.length,
     sectionCount,
@@ -1691,8 +1677,8 @@ function uniqueCandidatesByDocument<T extends { candidate: NeuralCandidate }>(it
 function uniqueCandidatesByCanonicalTopic<T extends { candidate: NeuralCandidate }>(items: T[]): T[] {
   const seen = new Set<string>();
   return items.filter((item) => {
-    // La clave canónica agrupa la misma documentación publicada para varias
-    // releases; si no existe, el documento sigue siendo su propia identidad.
+    // Canonical key groups the same documentation published for multiple releases;
+    // if missing, the document remains its own identity.
     const canonicalTopic = String(item.candidate.row.canonical_topic_key ?? "").trim();
     const identity = canonicalTopic || item.candidate.documentId;
     if (seen.has(identity)) return false;
@@ -1724,9 +1710,8 @@ function selectResponseCandidates(candidates: NeuralAnswerCandidate[], maxDocume
     && candidate.candidate.chunkIndex === 0
     && !candidate.id.includes("::semantic-span:")
   );
-  // La ventana más pertinente aporta precisión, mientras el primer bloque del
-  // mismo documento aporta definición y contexto. Se combinan ambas evidencias
-  // neuronales para responder de forma autocontenida sin copiar otros tópicos.
+  // Most relevant window adds precision; first block of same document adds definition
+  // and context. Both neural evidences combine for a self-contained answer without copying other topics.
   const primary = documentLead && documentLead.id !== selectedTop.id
     ? {
         ...selectedTop,
@@ -1752,9 +1737,9 @@ function selectResponseCandidates(candidates: NeuralAnswerCandidate[], maxDocume
     const spread = Math.sqrt(
       values.reduce((sum, value) => sum + (value - median) ** 2, 0) / values.length
     ) || 1;
-    // Una vista genérica suele asignar logits altos y casi planos a muchos
-    // documentos. El margen top-mediana mide cuánta información discriminante
-    // aporta realmente esa perspectiva, sin mirar su texto ni su categoría.
+    // A generic view often assigns high, nearly flat logits to many documents. Top-median
+    // margin measures how much discriminative information that perspective really adds,
+    // without looking at its text or category.
     const discriminativeWeight = 1 - Math.exp(-Math.max(0, top - median));
     return { median, spread, discriminativeWeight };
   });
@@ -1776,24 +1761,21 @@ function selectResponseCandidates(candidates: NeuralAnswerCandidate[], maxDocume
       ? Math.exp(Math.min(0, candidate.titleRelevanceLogit - maximumTitleLogit))
       : 0;
 
-  // La respuesta puede requerir varias evidencias. Se aplica MMR sobre salidas
-  // neuronales: pertinencia del cross-encoder de contenido, alineación del
-  // cross-encoder de identidad documental, consenso de perspectivas y
-  // diversidad vectorial. No se inspeccionan palabras ni categorías.
+  // Answer may require several evidences. MMR applies over neural outputs: content
+  // cross-encoder relevance, document-identity cross-encoder alignment, perspective
+  // consensus, and vector diversity. No words or categories are inspected.
   const alternatives = candidates
     .filter((candidate) => candidate.id !== primary.id)
-    // Solo documentos dentro del mismo vecindario query->corpus pueden
-    // complementar la respuesta. El ratio opera sobre salidas neuronales y
-    // evita que la diversidad MMR introduzca tópicos remotos como relleno.
+    // Only documents within the same query->corpus neighborhood can complement the answer.
+    // Ratio operates on neural outputs and prevents MMR diversity from introducing remote topics as filler.
     .filter((candidate) => candidate.directSimilarity >= primary.directSimilarity * 0.65)
     .filter((candidate) => candidate.relevanceLogit >= relativeFloor
       || Math.max(...normalizedPerspectiveCoverage(candidate), 0) >= 0.35
       || normalizedTitleAlignment(candidate) >= 0.7)
     .filter((candidate) => compactAnswerPassage(candidate.body, 900).length >= 20);
-  // Dos documentos cubren la mayoría de respuestas. Se admite un tercero solo
-  // cuando su logit está prácticamente empatado con el principal; esto hace
-  // estable la cobertura compuesta frente a pequeñas diferencias numéricas
-  // entre backends ONNX sin convertir diversidad en relleno tangencial.
+  // Two documents cover most answers. A third is allowed only when its logit is nearly
+  // tied with the primary; this stabilizes composite coverage against small numeric
+  // differences between ONNX backends without turning diversity into tangential filler.
   while (selected.length < maxDocuments && alternatives.length) {
     let bestIndex = -1;
     let bestScore = Number.NEGATIVE_INFINITY;
@@ -1845,9 +1827,8 @@ function sigmoidScore(value: number): number {
 }
 
 /**
- * Conserva la intención completa. Dividir por posición una petición técnica
- * alteraba palabras y relaciones; la cabeza neuronal genera la proyección
- * semántica sin recortes ni vistas construidas manualmente.
+ * Preserves full intent. Splitting a technical request by position altered words and
+ * relations; the neural head generates semantic projection without cuts or hand-built views.
  */
 function buildNeuralQueryPerspectives(query: string): string[] {
   const clean = query.trim();
@@ -1856,15 +1837,15 @@ function buildNeuralQueryPerspectives(query: string): string[] {
   const sentences = [...segmenter.segment(clean)]
     .map((segment) => segment.segment.replace(/\s+/g, " ").trim())
     .filter((sentence) => sentence.length >= 24 && sentence.length < clean.length);
-  // Las perspectivas preservan unidades lingüísticas completas. No extraen
-  // keywords, comandos ni categorías mediante regex o diccionarios manuales.
+  // Perspectives preserve complete linguistic units. They do not extract keywords,
+  // commands, or categories via regex or manual dictionaries.
   return uniqueNonEmpty([clean, ...sentences]).slice(0, 4);
 }
 
 /**
- * Construye ventanas estructurales para que el cross-encoder lea condiciones
- * internas sin depender de cortes fijos del data pack. Intl.Segmenter aporta
- * límites lingüísticos y cada oración participa después por pertinencia neural.
+ * Builds structural windows so the cross-encoder reads internal conditions without
+ * relying on fixed data pack cuts. Intl.Segmenter provides linguistic boundaries and
+ * each sentence then participates by neural relevance.
  */
 function buildNeuralPassageWindows(text: string): string[] {
   const clean = normalizeCorpusPassage(text, false);
@@ -1892,18 +1873,18 @@ function renderFinalAgentAnswer(input: {
   requestedVersion?: string;
 }): string {
   if (!input.supported || !input.candidates.length) {
-    return "No encontré evidencia documental suficientemente relacionada en el corpus IBM i para responder con fiabilidad.";
+    return "No sufficiently related documentary evidence was found in the IBM i corpus to answer reliably.";
   }
   const fragments = input.candidates
     .map((candidate) => ({
       title: candidate.title.trim(),
-      // Un pasaje de hasta 1.600 caracteres conserva parámetros, condiciones
-      // y restricciones que antes podían quedar cortados a mitad de respuesta.
+      // A passage up to 1,600 characters keeps parameters, conditions, and
+      // restrictions that could previously be cut mid-answer.
       body: compactAnswerPassage(candidate.body, 1600)
     }))
     .filter((fragment) => Boolean(fragment.body));
   if (!fragments.length) {
-    return "No encontré evidencia documental suficientemente relacionada en el corpus IBM i para responder con fiabilidad.";
+    return "No sufficiently related documentary evidence was found in the IBM i corpus to answer reliably.";
   }
   const rendered = fragments.map((fragment) => renderTitledAnswerFragment(fragment.title, fragment.body));
   const answer = rendered.length === 1
@@ -1911,16 +1892,15 @@ function renderFinalAgentAnswer(input: {
     : [rendered[0], "", ...rendered.slice(1).map((fragment) => `- ${fragment}`)].join("\n");
   const primaryVersion = input.candidates[0].version;
   if (input.requestedVersion && primaryVersion && primaryVersion !== input.requestedVersion) {
-    return `${answer}\n\nLa información disponible corresponde a IBM i ${primaryVersion}; no se encontró soporte equivalente con suficiente relevancia en IBM i ${input.requestedVersion}.`;
+    return `${answer}\n\nThe available information corresponds to IBM i ${primaryVersion}; no equivalently relevant support was found in IBM i ${input.requestedVersion}.`;
   }
   return answer;
 }
 
 function renderTitledAnswerFragment(title: string, body: string): string {
   if (!title) return body;
-  // El título es evidencia útil (por ejemplo, el nombre del comando), no
-  // telemetría interna. Se evita repetirlo cuando el propio pasaje ya comienza
-  // con él.
+  // Title is useful evidence (e.g. command name), not internal telemetry. Avoid
+  // repeating it when the passage already starts with it.
   if (body.toLocaleLowerCase().startsWith(title.toLocaleLowerCase())) return body;
   return `${title}: ${body}`;
 }
@@ -1961,8 +1941,8 @@ function compactAnswerPassage(text: string, maxLength: number): string {
 function makeSnippet(text: string, _query: string, maxLength: number): string {
   const clean = text.split("\r").join(" ").split("\n").join(" ").split("\t").join(" ").trim();
   if (!clean) return "";
-  // La ventana ya fue elegida por embeddings/cross-encoder. La presentación
-  // no vuelve a localizar texto mediante coincidencias exactas.
+  // Window was already chosen by embeddings/cross-encoder. Presentation does not
+  // relocate text via exact matches.
   const snippet = clean.slice(0, maxLength).trim();
   return snippet.length < clean.length ? `${snippet}…` : snippet;
 }

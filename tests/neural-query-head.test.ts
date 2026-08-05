@@ -4,8 +4,8 @@ import {
   queryHeadDiagnostics
 } from "../src/repository/neuralQueryHead.js";
 
-describe("cabeza neuronal query->corpus", () => {
-  it("carga pesos verificados y conserva 768 dimensiones normalizadas", () => {
+describe("neural query->corpus head", () => {
+  it("loads verified weights and keeps 768 normalized dimensions", () => {
     const input = new Float32Array(768);
     input[0] = 1;
     const output = applyNeuralQueryHead(input);
@@ -16,7 +16,7 @@ describe("cabeza neuronal query->corpus", () => {
     expect(output[0]).not.toBe(1);
   });
 
-  it("declara mejoras en validación y blind test contra el corpus completo", () => {
+  it("reports validation and blind-test gains against the full corpus", () => {
     const diagnostics = queryHeadDiagnostics() as {
       corpusDocumentCount: number;
       validation: { base: { mrr: number }; adapted: { mrr: number } };

@@ -1,37 +1,37 @@
 [
   {
-    "name": "CRTRPGMOD prioriza comando específico",
+    "name": "CRTRPGMOD prioritizes specific command",
     "query": "CRTRPGMOD",
     "category": "ile-rpg",
     "mustBeFirstTitle": "CRTRPGMOD Command",
     "mustContainTitle": "CRTRPGMOD Command"
   },
   {
-    "name": "RNF5393 encuentra el mensaje RPG documentado",
+    "name": "RNF5393 finds documented RPG message",
     "query": "RNF5393",
     "category": "mensajes-rnf",
     "mustContainTitle": "RNF5393 is now issued"
   },
   {
-    "name": "DDS PF prioriza documentación de archivo físico",
+    "name": "DDS PF prioritizes physical file documentation",
     "query": "DDS PF physical file",
     "category": "dds",
     "mustContainTitlePattern": "Defining a physical file using DDS|DDS syntax for a physical file"
   },
   {
-    "name": "UNIQUE DDS prioriza keyword de PF/LF",
+    "name": "UNIQUE DDS prioritizes PF/LF keyword",
     "query": "DDS UNIQUE physical logical file",
     "category": "dds",
     "mustContainTitle": "UNIQUE (Unique) keyword for physical and logical files"
   },
   {
-    "name": "SQLRPGLE embedded SQL encuentra COPY INCLUDE",
+    "name": "SQLRPGLE embedded SQL finds COPY INCLUDE",
     "query": "SQLRPGLE embedded SQL /COPY /INCLUDE",
     "category": "sql-db2-for-i",
     "mustContainTitle": "Using /COPY, /INCLUDE in Source Files with Embedded SQL"
   },
   {
-    "name": "SND-MSG prioriza operation code específico",
+    "name": "SND-MSG prioritizes specific operation code",
     "query": "SND-MSG Send a Message to the Joblog RPG operation code message-type %MSG %TARGET",
     "category": "ile-rpg",
     "mustBeFirstTitle": "SND-MSG (Send a Message to the Joblog)",

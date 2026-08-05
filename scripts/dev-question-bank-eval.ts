@@ -142,22 +142,22 @@ function loadCases(fixturePath: string, options: EvalOptions): {
   const raw = fs.readFileSync(fixturePath, "utf8");
   const parsed = JSON.parse(raw) as QuestionBankCase[];
   if (!Array.isArray(parsed) || !parsed.length) {
-    throw new Error(`Fixture sin casos evaluables: ${fixturePath}`);
+    throw new Error(`Fixture has no evaluable cases: ${fixturePath}`);
   }
   const hasEligibilityMetadata = parsed.some((item) => Object.prototype.hasOwnProperty.call(item, "evaluationEligible"));
   const eligible = !options.includeNonEvaluable && hasEligibilityMetadata
     ? parsed.filter((item) => item.evaluationEligible !== false)
     : parsed;
   const selectedPool = deduplicateEvaluationCases(eligible);
-  if (!selectedPool.length) throw new Error(`Fixture sin casos elegibles para evaluar: ${fixturePath}`);
+  if (!selectedPool.length) throw new Error(`Fixture has no eligible cases to evaluate: ${fixturePath}`);
   return { all: parsed, selectedPool, eligibleBeforeDeduplication: eligible.length };
 }
 
 function deduplicateEvaluationCases(cases: QuestionBankCase[]): QuestionBankCase[] {
   const uniqueCases = new Map<string, QuestionBankCase>();
   for (const item of cases) {
-    // El banco contiene páginas repetidas del mismo PDF. El gate debe medir 300
-    // preguntas diferentes, no aprobar dos veces por contestar el mismo texto.
+    // The bank contains repeated pages from the same PDF. The gate must measure 300
+    // distinct questions, not pass twice for answering the same text.
     const key = `${fold(item.question).replace(/\s+/g, " ").trim()}\n${fold(item.expectedAnswerSummary).replace(/\s+/g, " ").trim()}`;
     if (!uniqueCases.has(key)) uniqueCases.set(key, item);
   }
@@ -248,7 +248,7 @@ function evaluatePublicAnswer(
   const evidenceMatched = containsAny(answer, item.evidenceMustContainAny);
   const forbiddenMatched = containsAny(answer, item.forbiddenAny ?? []);
   const answerUsable = Boolean(answer.trim())
-    && !fold(answer).includes(fold("No encontré evidencia documental suficientemente relacionada"));
+    && !fold(answer).includes(fold("No documentary evidence"));
   const score =
     (answerMatched.length ? 0.45 : 0)
     + (evidenceMatched.length ? 0.35 : 0)
@@ -259,19 +259,19 @@ function evaluatePublicAnswer(
     && !contractViolations.length
     && answerUsable;
   const failureReasons = [
-    ...(!answerMatched.length ? [`La respuesta no contiene ninguno de: ${item.answerMustContainAny.join(", ")}`] : []),
-    ...(!evidenceMatched.length ? [`La respuesta pública no contiene evidencia suficiente de: ${item.evidenceMustContainAny.join(", ")}`] : []),
-    ...(forbiddenMatched.length ? [`Se encontraron términos prohibidos/tangenciales: ${forbiddenMatched.join(", ")}`] : []),
-    ...(!answerUsable ? ["La tool pública declaró evidencia insuficiente o devolvió una respuesta vacía."] : []),
+    ...(!answerMatched.length ? [`Answer does not contain any of: ${item.answerMustContainAny.join(", ")}`] : []),
+    ...(!evidenceMatched.length ? [`Public answer lacks sufficient evidence for: ${item.evidenceMustContainAny.join(", ")}`] : []),
+    ...(forbiddenMatched.length ? [`Forbidden/tangential terms found: ${forbiddenMatched.join(", ")}`] : []),
+    ...(!answerUsable ? ["Public tool declared insufficient evidence or returned an empty answer."] : []),
     ...contractViolations
   ];
 
   return {
     id: item.id,
     source: item.source,
-    // Un término tangencial prohibido o una violación del contrato público no
-    // puede aprobar por redondeo de pesos aunque el score llegue exactamente
-    // al umbral. El gate mide calidad y contrato, no una suma indulgente.
+    // A forbidden tangential term or public contract violation cannot
+    // pass due to weight rounding even if the score reaches exactly
+    // the threshold. The gate measures quality and contract, not a lenient sum.
     passed,
     score: Math.round(score * 1000) / 1000,
     answerMatched,
@@ -288,7 +288,7 @@ function evaluatePublicAnswer(
 async function evaluateWithMcp(cases: QuestionBankCase[], options: EvalOptions): Promise<CaseResult[]> {
   const serverEntry = options.serverArgs[0];
   if (options.serverCommand === process.execPath && serverEntry && !fs.existsSync(serverEntry)) {
-    throw new Error(`No existe ${serverEntry}. Ejecuta npm run build antes del gate MCP.`);
+    throw new Error(`${serverEntry} does not exist. Run npm run build before the MCP gate.`);
   }
 
   const env = {
@@ -313,7 +313,7 @@ async function evaluateWithMcp(cases: QuestionBankCase[], options: EvalOptions):
     await client.connect(transport);
     const listedTools = await client.listTools();
     if (!listedTools.tools.some((tool) => tool.name === "ibmi_docs_assist")) {
-      throw new Error(`El servidor MCP no expuso ibmi_docs_assist. Tools: ${listedTools.tools.map((tool) => tool.name).join(", ")}`);
+      throw new Error(`MCP server did not expose ibmi_docs_assist. Tools: ${listedTools.tools.map((tool) => tool.name).join(", ")}`);
     }
     const results: CaseResult[] = [];
     for (let caseIndex = 0; caseIndex < cases.length; caseIndex += 1) {
@@ -331,18 +331,18 @@ async function evaluateWithMcp(cases: QuestionBankCase[], options: EvalOptions):
         ? response.content.filter((block): block is { type: "text"; text: string } => block.type === "text" && typeof block.text === "string")
         : [];
       const contractViolations = [
-        ...(response.structuredContent !== undefined ? ["La tool pública expuso structuredContent."] : []),
-        ...(textBlocks.length !== 1 ? [`Se esperaban exactamente 1 bloque de texto y llegaron ${textBlocks.length}.`] : [])
+        ...(response.structuredContent !== undefined ? ["Public tool exposed structuredContent."] : []),
+        ...(textBlocks.length !== 1 ? [`Expected exactly 1 text block but received ${textBlocks.length}.`] : [])
       ];
       const answer = textBlocks.map((block) => block.text).join("\n").trim();
-      const internalLabels = ["retrievalPlan", "taskPlan", "semanticScore", "Resumen estructurado", "chunk_vectors"];
+      const internalLabels = ["retrievalPlan", "taskPlan", "semanticScore", "Structured summary", "chunk_vectors"];
       for (const label of internalLabels) {
-        if (answer.includes(label)) contractViolations.push(`La respuesta expuso el detalle interno ${label}.`);
+        if (answer.includes(label)) contractViolations.push(`Answer exposed internal detail ${label}.`);
       }
       results.push(evaluatePublicAnswer(item, answer, contractViolations, Date.now() - started));
       if ((caseIndex + 1) % 10 === 0 || caseIndex + 1 === cases.length) {
         const passed = results.filter((result) => result.passed).length;
-        console.error(`[ibmi-docs eval] ${caseIndex + 1}/${cases.length}; aprobadas=${passed}; tasa=${((passed / results.length) * 100).toFixed(2)}%`);
+        console.error(`[ibmi-docs eval] ${caseIndex + 1}/${cases.length}; passed=${passed}; rate=${((passed / results.length) * 100).toFixed(2)}%`);
       }
     }
     return results;
@@ -350,7 +350,7 @@ async function evaluateWithMcp(cases: QuestionBankCase[], options: EvalOptions):
     if (stderrChunks.length) {
       const stderrFile = path.join(os.tmpdir(), `ibmi-docs-mcp-eval-stderr-${Date.now()}.log`);
       fs.writeFileSync(stderrFile, stderrChunks.join(""), "utf8");
-      console.error(`stderr del servidor MCP guardado en ${stderrFile}`);
+      console.error(`MCP server stderr saved to ${stderrFile}`);
     }
     throw error;
   } finally {
@@ -373,7 +373,7 @@ async function main(): Promise<void> {
     runtimeOnly: false,
     mode: "mcp",
     server: { command: options.serverCommand, args: options.serverArgs },
-    note: "Harness de desarrollo: levanta el servidor MCP por stdio y llama la tool pública ibmi_docs_assist, igual que un agente usuario. No usa clases internas del repositorio como atajo.",
+    note: "Development harness: starts the MCP server over stdio and calls the public ibmi_docs_assist tool, like a user agent. Does not use internal repository classes as a shortcut.",
     thresholds: {
       casePass: CASE_PASS_THRESHOLD,
       minPassRate: options.minPassRate
@@ -405,7 +405,7 @@ async function main(): Promise<void> {
     fs.writeFileSync(options.out, `${json}\n`, "utf8");
   }
   if (passRate < options.minPassRate) {
-    console.error(`Evaluación question-bank bajo umbral: ${report.passRate}% < ${options.minPassRate * 100}%`);
+    console.error(`Question-bank evaluation below threshold: ${report.passRate}% < ${options.minPassRate * 100}%`);
     process.exitCode = 1;
   }
 }

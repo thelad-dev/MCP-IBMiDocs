@@ -4,5 +4,5 @@
   "kind": "release-asset",
   "archive": "ibmi-docs-pack.tgz",
   "installCommand": "ibmi-docs pack install --from <release-asset-url>",
-  "runtimeDependency": "Sin RDi, sin Eclipse Help, sin endpoint local de RDi"
+  "runtimeDependency": "No RDi, no Eclipse Help, no local RDi endpoint"
 }

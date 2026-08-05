@@ -3,83 +3,82 @@ name: ibmi-docs
 description: Use when answering, planning, coding, debugging, reviewing, compiling or explaining anything related to IBM i/AS400, RPGLE, SQLRPGLE, CLLE, DDS, Db2 for i, 5250 commands, messages, jobs, objects or libraries.
 ---
 
-# IBM i Docs MCP usage skill
+# IBM i Docs MCP usage Skill
 
-## Objetivo
+Language: **English** | [Deutsch](SKILL.de.md)
 
-Usa el MCP `ibmi-docs` para contrastar respuestas IBM i contra el corpus documental local antes de
-responder o modificar código. El MCP está diseñado para agentes: en el perfil normal la entrada
-principal es `ibmi_docs_assist`.
+## Purpose
 
-## Regla principal
+Use the `ibmi-docs` MCP to check IBM i answers against the local documentary corpus before
+responding or modifying code. The MCP is designed for agents: in the normal profile the main entry
+is `ibmi_docs_assist`.
 
-Para cualquier tarea IBM i/AS400, llama primero a `ibmi_docs_assist` con la tarea completa.
+## Main rule
 
-Incluye, cuando exista:
+For any IBM i/AS400 task, call `ibmi_docs_assist` first with the full task.
 
-- `question`: lo que el usuario quiere lograr.
-- `language`: `RPGLE`, `SQLRPGLE`, `CLLE`, `DDS`, `COBOL`, `Db2 for i` u otra tecnología IBM i.
-- `version`: release IBM i objetivo si el usuario lo dio.
-- `code`: código relevante para revisión o corrección.
+Include, when available:
 
-## No delegar sub-tools al usuario
+- `question`: what the user wants to achieve.
+- `language`: `RPGLE`, `SQLRPGLE`, `CLLE`, `DDS`, `COBOL`, `Db2 for i`, or other IBM i technology.
+- `version`: target IBM i release if the user provided it.
+- `code`: relevant code for review or correction.
 
-Usa directamente el único bloque de texto devuelto por `ibmi_docs_assist`. No le
-pidas al usuario ni al agente que llame manualmente `ibmi_docs_read`, `ibmi_docs_sections` o
+## Do not delegate sub-tools to the user
+
+Use directly the single text block returned by `ibmi_docs_assist`. Do not ask the user or the agent to manually call `ibmi_docs_read`, `ibmi_docs_sections`, or
 `ibmi_docs_search`.
 
-Las tools de bajo nivel solo son para auditoría o debugging si el operador activó un perfil avanzado.
+Low-level tools are only for audit or debugging if the operator enabled an advanced profile.
 
-El perfil normal no expone JSON, scores, IDs, planes, cobertura ni documentos leídos. Esos datos son
-telemetría de mantenimiento y no deben solicitarse durante una tarea de usuario.
+The normal profile does not expose JSON, scores, IDs, plans, coverage, or read documents. That data is
+maintenance telemetry and must not be requested during a user task.
 
-## No usar sync para responder
+## Do not use sync to answer
 
-No llames `ibmi_docs_sync` para resolver una consulta de usuario. Sincronizar o reconstruir el corpus
-es mantenimiento, no consulta documental. Si la tool no aparece, es correcto.
+Do not call `ibmi_docs_sync` to resolve a user query. Syncing or rebuilding the corpus
+is maintenance, not documentary query. If the tool does not appear, that is correct.
 
-## Patrones recomendados
+## Recommended patterns
 
-### Crear o corregir RPGLE/SQLRPGLE
+### Create or fix RPGLE/SQLRPGLE
 
-Llama a `ibmi_docs_assist` con:
+Call `ibmi_docs_assist` with:
 
-- `language`: `RPGLE` o `SQLRPGLE`.
-- `code`: fuente si existe.
+- `language`: `RPGLE` or `SQLRPGLE`.
+- `code`: source if present.
 
-Luego usa la salida para proponer fuente, comandos de compilación y checklist de validación.
+Then use the output to propose source, compile commands, and a validation checklist.
 
-### Crear o corregir CLLE
+### Create or fix CLLE
 
-Llama a `ibmi_docs_assist` con:
+Call `ibmi_docs_assist` with:
 
 - `language`: `CLLE`.
-- `code`: fuente si existe.
+- `code`: source if present.
 
-Revisa en la respuesta los comandos, parámetros, `MONMSG`, mensajes y validaciones sugeridas.
+Review commands, parameters, `MONMSG`, messages, and suggested validations in the response.
 
-### Diseñar DDS o pantalla/reporte
+### Design DDS or display/report
 
-Llama a `ibmi_docs_assist` con `language: DDS` y la tarea completa. Usa la respuesta final para no
-inventar keywords, niveles de registro, claves, indicadores o restricciones.
+Call `ibmi_docs_assist` with `language: DDS` and the full task. Use the final response to avoid
+inventing keywords, record levels, keys, indicators, or constraints.
 
-### Comandos, trabajos, locks, objetos o administración
+### Commands, jobs, locks, objects, or administration
 
-Llama a `ibmi_docs_assist` con el comando o necesidad completa. Si el usuario pregunta “cómo veo
-trabajos activos” o “cómo reviso bloqueos”, la propia tool debe devolver la orientación documental
-aplicable; no solicites una segunda llamada ni metadatos de recuperación.
+Call `ibmi_docs_assist` with the full command or need. If the user asks "how do I see
+active jobs" or "how do I review locks", the tool itself should return applicable documentary
+guidance; do not request a second call or retrieval metadata.
 
-Para administración IBM i, incluye los comandos o conceptos conocidos en la pregunta si están
-disponibles: `WRKACTJOB`, `WRKOBJLCK`, `DSPJOB`, `WRKJOB`, joblog, objeto, miembro, biblioteca,
-subsystem/job queue. El MCP expande estos términos y recupera tópicos procedurales aunque no exista
-una página canónica perfecta por comando.
+For IBM i administration, include known commands or concepts in the question when available: `WRKACTJOB`, `WRKOBJLCK`, `DSPJOB`, `WRKJOB`, joblog, object, member, library,
+subsystem/job queue. The MCP expands these terms and retrieves procedural topics even when there is no
+perfect canonical page per command.
 
-### Mensajes RNF/CPF/MCH/SQL
+### RNF/CPF/MCH/SQL messages
 
-Llama a `ibmi_docs_assist` con el mensaje exacto y todo el contexto disponible.
+Call `ibmi_docs_assist` with the exact message and all available context.
 
-## Cómo usar la salida
+## How to use the output
 
-La salida pública ya es la respuesta final. Si indica que no encontró evidencia documental
-suficientemente relacionada, no inventes sintaxis ni parámetros; comunica esa limitación y continúa
-solo con otra fuente verificable.
+The public output is already the final answer. If it states that it did not find sufficiently related documentary evidence, do not invent syntax or parameters; communicate that limitation and continue
+only with another verifiable source.

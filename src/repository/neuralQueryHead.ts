@@ -43,15 +43,15 @@ let loadedHead: LoadedQueryHead | undefined;
 
 /**
  * Proyecta la salida del Transformer E5 al espacio de documentos IBM i.
- * La cabeza se entrenó contra todos los vectores del data pack: no contiene
- * diccionarios, categorías, aliases, regex ni ramas por términos concretos.
+ * The head was trained against all data pack vectors: it contains no
+ * dictionaries, categories, aliases, regex, or branches for specific terms.
  */
 export function applyNeuralQueryHead(vector: Float32Array): Float32Array {
   const head = loadQueryHead();
   const { dimensions, hiddenDimensions, alpha } = head.manifest;
   if (vector.length !== dimensions) {
     throw new Error(
-      `La cabeza neuronal requiere ${dimensions} dimensiones y recibió ${vector.length}.`
+      `Neural query head requires ${dimensions} dimensions but received ${vector.length}.`
     );
   }
 
@@ -78,7 +78,7 @@ export function applyNeuralQueryHead(vector: Float32Array): Float32Array {
 
   const norm = Math.sqrt(normSquared);
   if (!Number.isFinite(norm) || norm <= 0) {
-    throw new Error("La cabeza neuronal produjo un vector no normalizable.");
+    throw new Error("Neural query head produced a non-normalizable vector.");
   }
   for (let index = 0; index < projected.length; index += 1) {
     projected[index] /= norm;
@@ -129,14 +129,14 @@ function loadQueryHead(): LoadedQueryHead {
   const weightsPath = path.join(directory, "neural-query-head.f32");
   if (!fs.existsSync(manifestPath) || !fs.existsSync(weightsPath)) {
     throw new Error(
-      `No está instalada la cabeza neuronal query->corpus en ${directory}. Ejecuta npm install o node postinstall.cjs.`
+      `Neural query->corpus head is not installed in ${directory}. Run npm install or node postinstall.cjs.`
     );
   }
   const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8")) as QueryHeadManifest;
   const weightsBuffer = fs.readFileSync(weightsPath);
   const actualSha = crypto.createHash("sha256").update(weightsBuffer).digest("hex");
   if (actualSha !== manifest.weightsSha256) {
-    throw new Error(`Hash inválido para la cabeza neuronal IBM i: ${actualSha}.`);
+    throw new Error(`Invalid hash for IBM i neural query head: ${actualSha}.`);
   }
 
   const dimensions = Number(manifest.dimensions);
@@ -147,7 +147,7 @@ function loadQueryHead(): LoadedQueryHead {
     + dimensions;
   if (weightsBuffer.byteLength !== expectedFloats * Float32Array.BYTES_PER_ELEMENT) {
     throw new Error(
-      `Pesos incompletos para la cabeza neuronal: ${weightsBuffer.byteLength} bytes.`
+      `Incomplete weights for neural query head: ${weightsBuffer.byteLength} bytes.`
     );
   }
   const allWeights = new Float32Array(

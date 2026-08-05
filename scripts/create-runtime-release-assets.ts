@@ -50,8 +50,8 @@ async function main(): Promise<void> {
   const modelsFile = path.join(OUTPUT_DIR, modelsFileName);
   const deterministicMtime = new Date("2000-01-01T00:00:00.000Z");
 
-  // El release distribuye el SQLite completo; los fragmentos solo son una
-  // adaptación histórica para límites de Git, no una necesidad del instalador.
+  // The release ships the full SQLite; fragments are only a
+  // historical adaptation for Git limits, not an installer requirement.
   await tar.c({
     cwd: path.join(ROOT, "data"),
     file: packFile,
@@ -63,8 +63,8 @@ async function main(): Promise<void> {
       && !entryPath.includes("/raw/")
   }, ["pack"]);
 
-  // Los ONNX completos están ignorados por Git. El archivo conserva los
-  // fragmentos firmados y postinstall los reconstruye de forma verificable.
+  // Full ONNX files are gitignored. The archive keeps the
+  // signed fragments and postinstall reconstructs them verifiably.
   await tar.c({
     cwd: ROOT,
     file: modelsFile,
@@ -146,14 +146,14 @@ async function sha256NormalizedTree(
 
   for (const document of sorted) {
     const relative = String(document.normalizedTextPath ?? "").replace(/\\/g, "/");
-    if (!relative || seen.has(relative)) throw new Error(`Ruta normalizada ausente o duplicada: ${relative || "(vacía)"}`);
+    if (!relative || seen.has(relative)) throw new Error(`Missing or duplicate normalized path: ${relative || "(empty)"}`);
     seen.add(relative);
     const file = path.resolve(packDir, relative);
     const containment = path.relative(path.resolve(packDir), file);
     if (containment.startsWith("..") || path.isAbsolute(containment)) {
-      throw new Error(`Ruta normalizada fuera del pack: ${relative}`);
+      throw new Error(`Normalized path outside pack: ${relative}`);
     }
-    if (!fs.lstatSync(file).isFile()) throw new Error(`Ruta normalizada no regular: ${relative}`);
+    if (!fs.lstatSync(file).isFile()) throw new Error(`Normalized path is not a regular file: ${relative}`);
     aggregate.update(relative).update("\0").update(await sha256File(file)).update("\n");
   }
   return aggregate.digest("hex");
