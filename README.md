@@ -3,7 +3,7 @@
 Language: **English** | [Deutsch](README.de.md)
 
 > [!NOTE]
-> **Repository:** [dtrywets/MCP-IBMiDocs](https://github.com/dtrywets/MCP-IBMiDocs)  
+> **Repository:** [thelad-dev/MCP-IBMiDocs](https://github.com/thelad-dev/MCP-IBMiDocs)  
 > Based on [h0w4r/MCP-IBMiDocs](https://github.com/h0w4r/MCP-IBMiDocs), with English as project language, a German docs/CLI overlay, and install from this checkout (not the upstream npm registry).
 
 <p align="center">
@@ -31,7 +31,7 @@ Prerequisite: **Node.js 22 or 24 LTS** (CI-validated). Node 26 may work but is o
 ### PowerShell
 
 ```powershell
-git clone https://github.com/dtrywets/MCP-IBMiDocs.git $HOME\Workspaces\MCP-IBMiDocs
+git clone https://github.com/thelad-dev/MCP-IBMiDocs.git $HOME\Workspaces\MCP-IBMiDocs
 cd $HOME\Workspaces\MCP-IBMiDocs
 npm install
 npm run build
@@ -42,7 +42,7 @@ ibmi-docs --version
 ### Bash
 
 ```bash
-git clone https://github.com/dtrywets/MCP-IBMiDocs.git ~/Workspaces/MCP-IBMiDocs
+git clone https://github.com/thelad-dev/MCP-IBMiDocs.git ~/Workspaces/MCP-IBMiDocs
 cd ~/Workspaces/MCP-IBMiDocs
 npm install
 npm run build
@@ -223,7 +223,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Relation to upstream
 
-This tree tracks [h0w4r/MCP-IBMiDocs](https://github.com/h0w4r/MCP-IBMiDocs). The npm `name` `@ckirsch94/ibmi-docs-mcp` stays so merges stay simple; **do not** `npm install -g @ckirsch94/ibmi-docs-mcp` expecting this fork. Issues and PRs for *this* line of work: [dtrywets/MCP-IBMiDocs](https://github.com/dtrywets/MCP-IBMiDocs).
+This tree tracks [h0w4r/MCP-IBMiDocs](https://github.com/h0w4r/MCP-IBMiDocs). The npm `name` `@ckirsch94/ibmi-docs-mcp` stays so merges stay simple; **do not** `npm install -g @ckirsch94/ibmi-docs-mcp` expecting this fork. Issues and PRs for *this* line of work: [thelad-dev/MCP-IBMiDocs](https://github.com/thelad-dev/MCP-IBMiDocs).
 
 ## Legal
 

@@ -109,10 +109,10 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/dtrywets/MCP-IBMiDocs.git"
+    "url": "git+https://github.com/thelad-dev/MCP-IBMiDocs.git"
   },
   "bugs": {
-    "url": "https://github.com/dtrywets/MCP-IBMiDocs/issues"
+    "url": "https://github.com/thelad-dev/MCP-IBMiDocs/issues"
   },
-  "homepage": "https://github.com/dtrywets/MCP-IBMiDocs#readme"
+  "homepage": "https://github.com/thelad-dev/MCP-IBMiDocs#readme"
 }
