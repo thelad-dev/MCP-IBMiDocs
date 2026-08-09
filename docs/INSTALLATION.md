@@ -8,7 +8,7 @@ Requires Node.js 22 LTS or 24 LTS (`^22.0.0 || ^24.0.0`); both lines are validat
 
 ## This fork vs upstream npm
 
-This checkout is **https://github.com/dtrywets/MCP-IBMiDocs**. It is not published on the npm registry under `@ckirsch94/ibmi-docs-mcp`. That name is upstream ([npm](https://www.npmjs.com/package/@ckirsch94/ibmi-docs-mcp) / [h0w4r/MCP-IBMiDocs](https://github.com/h0w4r/MCP-IBMiDocs)).
+This checkout is **https://github.com/thelad-dev/MCP-IBMiDocs**. It is not published on the npm registry under `@ckirsch94/ibmi-docs-mcp`. That name is upstream ([npm](https://www.npmjs.com/package/@ckirsch94/ibmi-docs-mcp) / [h0w4r/MCP-IBMiDocs](https://github.com/h0w4r/MCP-IBMiDocs)).
 
 | Goal | Command |
 | --- | --- |
@@ -22,7 +22,7 @@ The package `name` in `package.json` stays `@ckirsch94/ibmi-docs-mcp` so merges 
 ### PowerShell
 
 ```powershell
-git clone https://github.com/dtrywets/MCP-IBMiDocs.git $HOME\Workspaces\MCP-IBMiDocs
+git clone https://github.com/thelad-dev/MCP-IBMiDocs.git $HOME\Workspaces\MCP-IBMiDocs
 cd $HOME\Workspaces\MCP-IBMiDocs
 npm install
 npm run build
@@ -36,7 +36,7 @@ ibmi-docs assist "Explain CRTRPGMOD and when it is preferable to CRTBNDRPG" --la
 ### Bash
 
 ```bash
-git clone https://github.com/dtrywets/MCP-IBMiDocs.git ~/Workspaces/MCP-IBMiDocs
+git clone https://github.com/thelad-dev/MCP-IBMiDocs.git ~/Workspaces/MCP-IBMiDocs
 cd ~/Workspaces/MCP-IBMiDocs
 npm install
 npm run build
@@ -355,7 +355,7 @@ Do not delete the Data Pack if you share it with another installation or want to
 ### PowerShell
 
 ```powershell
-git clone https://github.com/dtrywets/MCP-IBMiDocs.git $HOME\Workspaces\MCP-IBMiDocs
+git clone https://github.com/thelad-dev/MCP-IBMiDocs.git $HOME\Workspaces\MCP-IBMiDocs
 cd $HOME\Workspaces\MCP-IBMiDocs
 npm ci
 npm run build
@@ -368,7 +368,7 @@ node dist/src/cli.js doctor
 ### Bash
 
 ```bash
-git clone https://github.com/dtrywets/MCP-IBMiDocs.git ~/Workspaces/MCP-IBMiDocs
+git clone https://github.com/thelad-dev/MCP-IBMiDocs.git ~/Workspaces/MCP-IBMiDocs
 cd ~/Workspaces/MCP-IBMiDocs
 npm ci
 npm run build
