@@ -89,7 +89,7 @@
     "SECURITY.de.md"
   ],
   "dependencies": {
-    "@huggingface/transformers": "^4.2.0",
+    "@huggingface/transformers": "4.2.0",
     "@modelcontextprotocol/sdk": "^1.29.0",
     "better-sqlite3": "^12.10.0",
     "cheerio": "^1.1.2",
@@ -97,7 +97,7 @@
     "fast-xml-parser": "^5.3.2",
     "p-limit": "^7.2.0",
     "sanitize-filename": "^1.6.3",
-    "tar": "^7.5.15",
+    "tar": "^8.1.6",
     "zod": "^4.4.3"
   },
   "devDependencies": {
