@@ -310,7 +310,6 @@ async function extractArchiveSafely(source: string, outDir: string): Promise<voi
   await tar.x({
     file: source,
     cwd: outDir,
-    gzip: source.endsWith(".tgz") || source.endsWith(".gz"),
     filter: (entryPath, entry) => {
       if (!isSafeArchivePath(entryPath)) throw new Error(`Unsafe entry in tar archive: ${entryPath}`);
       const entryType = String((entry as { type?: string }).type ?? "");
