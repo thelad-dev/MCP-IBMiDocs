@@ -215,7 +215,7 @@ describe("CorpusRepository neural-only", () => {
 
     expect(assist.relevance.supported).toBe(false);
     expect(assist.confidence).toBe("baja");
-    expect(assist.answer).toMatch(/No documentary evidence/i);
+    expect(assist.answer).toMatch(/No sufficiently related documentary evidence/i);
     expect(assist.answer).not.toMatch(/DDS8196|Workstation I\/O|SQL messages/i);
   });
 
@@ -248,7 +248,7 @@ describe("CorpusRepository neural-only", () => {
       const read = repo.read(search[0].id);
       const sections = repo.sections(search[0].id);
 
-      expect(diagnostics.runtimeDependency).toContain("Sin RDi");
+      expect(diagnostics.runtimeDependency).toContain("No RDi");
       expect(categories.categories.length).toBeGreaterThan(0);
       expect(read?.content.length).toBeGreaterThan(0);
       expect(sections.sections.length).toBeGreaterThan(0);
