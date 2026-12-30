@@ -127,6 +127,11 @@ const MIN_NEURAL_SUPPORT_LOGIT = 0.5;
 // Leaves stable margin against small quantized ONNX numeric variation across
 // operating systems, without lexical rules.
 const MIN_NEURAL_CORROBORATION_LOGIT = -0.9;
+// The agreement ratio is relative: some candidate always reaches 1, even when nothing
+// in the corpus is close to the query. Weak evidence therefore also needs a minimum
+// absolute query->corpus similarity. Measured: off-corpus JSON question 0.230, weakest
+// in-corpus question accepted through this path 0.254.
+const MIN_NEURAL_CORROBORATION_SIMILARITY = 0.24;
 const MIN_NEURAL_PASSAGE_LOGIT = 0;
 const QUALITY_MIN_DOCUMENTS = 5_000;
 const QUALITY_MAX_STUB_RATE = 0.015;
@@ -782,6 +787,7 @@ export class CorpusRepository {
       && strongestCanonicalTopic === selectedCanonicalTopic);
     const supported = selectedStrongSupport || alternativeStrongSupport
       || (topRerankerLogit >= MIN_NEURAL_CORROBORATION_LOGIT
+        && selectedDirectEmbeddingScore >= MIN_NEURAL_CORROBORATION_SIMILARITY
         && neuralAgreementRatio >= 0.9
         && corroboratingTopics.size >= 2);
 
